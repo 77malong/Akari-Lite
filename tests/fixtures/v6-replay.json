@@ -1,0 +1,74 @@
+[
+  {
+    "stage": "first actual swap confirmed",
+    "calls": [
+      53
+    ],
+    "held": 53,
+    "target": 53,
+    "status": "idle",
+    "text": "海克斯备战席\nV6\n公共备战席\n6\n重新读取\n暂停\n当前英雄\n蒸汽机器人\n本局目标\n蒸汽机器人\n取消目标\n已拿到目标英雄，本局不会按名单换走。\n搜索英雄，提前指定本局目标\n上古\n上古领主\n立即抢\n百裂\n百裂冥"
+  },
+  {
+    "stage": "teammate got Graves",
+    "calls": [
+      53,
+      104
+    ],
+    "held": 53,
+    "target": 104,
+    "status": "idle",
+    "text": "海克斯备战席\nV6\n公共备战席\n6\n重新读取\n暂停\n当前英雄\n蒸汽机器人\n本局目标\n法外狂徒\n取消目标\n目标不在备战席，会等它回来。也可以点其他英雄。\n搜索英雄，提前指定本局目标\n上古\n上古领主\n立即抢\n百裂"
+  },
+  {
+    "stage": "new target sent",
+    "calls": [
+      53,
+      104,
+      112
+    ],
+    "held": 53,
+    "target": 112,
+    "status": "pending",
+    "text": "海克斯备战席\nV6\n公共备战席\n6\n重新读取\n暂停\n当前英雄\n蒸汽机器人\n本局目标\n奥术先驱\n取消目标\n正在抢 奥术先驱，等待客户端确认。\n搜索英雄，提前指定本局目标\n上古\n上古领主\n立即抢\n百裂\n百裂冥犬\n"
+  },
+  {
+    "stage": "synthetic third swap confirmed",
+    "calls": [
+      53,
+      104,
+      112
+    ],
+    "held": 112,
+    "target": 112,
+    "status": "idle",
+    "text": "海克斯备战席\nV6\n公共备战席\n6\n重新读取\n暂停\n当前英雄\n奥术先驱\n本局目标\n奥术先驱\n取消目标\n已拿到目标英雄，本局不会按名单换走。\n搜索英雄，提前指定本局目标\n上古\n上古领主\n立即抢\n百裂\n百裂冥犬\n"
+  },
+  {
+    "stage": "timeout with unchanged hand",
+    "calls": [
+      53,
+      104,
+      112,
+      104
+    ],
+    "held": 53,
+    "target": 104,
+    "status": "failed",
+    "text": "海克斯备战席\nV6\n公共备战席\n6\n重新读取\n暂停\n当前英雄\n蒸汽机器人\n本局目标\n法外狂徒\n取消目标\n未确认换到 法外狂徒。可点头像重试或换目标。\n搜索英雄，提前指定本局目标\n上古\n上古领主\n立即抢\n百裂\n"
+  },
+  {
+    "stage": "old target left through end of game",
+    "calls": [
+      53,
+      104,
+      112,
+      104,
+      104
+    ],
+    "held": 53,
+    "target": 104,
+    "status": "idle",
+    "text": "海克斯备战席\nV6\n公共备战席\n6\n重新读取\n暂停\n当前英雄\n蒸汽机器人\n本局目标\n法外狂徒\n取消目标\n目标不在备战席，会等它回来。也可以点其他英雄。\n搜索英雄，提前指定本局目标\n上古\n上古领主\n设为目标\n百"
+  }
+]

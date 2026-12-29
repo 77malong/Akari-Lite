@@ -1,0 +1,46 @@
+# Rust, generated files, binaries and local tools
+.build/
+target/
+release/
+*.log
+*.pdb
+*.exe
+*.dmp
+*.zip
+*.7z
+*.bak
+.vs/
+.idea/
+.vscode/
+node_modules/
+.env
+.env.*
+!.env.example
+*.key
+*.pfx
+*.p12
+*.pem
+!/vendor/lcu/src/riotgames.pem
+
+# Local account preferences and player data
+akari-native.*.json
+*.sqlite*
+*.db
+lockfile
+
+# Past local previews, screenshots and notes
+/ui/sample/
+/ui/*.svg
+/ui/*.ico
+/本机索引.md
+/重写计划.md
+/测试对比.md
+/docs/*
+!/docs/0.3.1/
+!/docs/0.3.0-Mini/
+/docs/0.3.0-Mini/*
+!/docs/0.3.0-Mini/selftest-7z.txt
+!/docs/0.3.0-Mini/selftest-zip.txt
+/docs/**/*.png
+/docs/**/*.jpg
+/docs/**/*.json

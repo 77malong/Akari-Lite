@@ -1,0 +1,65 @@
+running 35 tests
+test checks::all_player_card_tags_and_switches ... V6 card labels 10/10 players, 102 labels in order
+ok
+test checks::bench_modes ... ok
+test checks::canceled_swap_and_prediction_sample_size ... ok
+test checks::compare_six_v6_bench_checkpoints ... V6 bench 6/6, calls [53, 104, 112, 104, 104]
+ok
+test checks::compare_v6_stats ... V6 reference 165/165 rows, 8 jungle timelines
+ok
+test checks::desired_list_respects_order_and_holding_policy ... ok
+test checks::encounter_labels_and_premades_do_not_mix_players ... ok
+test checks::fifty_game_profile_cost ... Rust 50 matches 201 runs median_ns=1216400 p95_ns=1746500
+ok
+test checks::historical_encounter_can_open_without_recent_slot ... ok
+test checks::history_menu_retains_context_and_handles_empty_or_closed_tabs ... ok
+test checks::lane_events_exclude_walkbys_multikills_and_unobserved_frames ... ok
+test checks::live_card_parses_both_rank_formats_and_short_history ... ok
+test checks::live_header_distinguishes_red_allies_and_unknown_sides ... ok
+test checks::live_review_keeps_profile_context_and_ignores_closed_results ... ok
+test checks::match_timeline_uses_participant_ids_and_team_totals ... ok
+test checks::offline_sending_is_disabled ... ok
+test checks::peer_and_time_filter_use_only_loaded_rosters_and_follow_tabs ... ok
+test checks::presets_preview_fields_slot_isolation_and_collision ... ok
+test checks::previous_preferences_load_without_removed_options ... ok
+test checks::ready_once ... ok
+test checks::reward_sections_cannot_include_other_sources_in_confirmation ... ok
+test checks::rewards_picks_and_confirmation ... ok
+test checks::small_demo_uses_no_sample_images ... ok
+test checks::tab_actions_keep_the_active_player_and_isolate_recent_visits ... ok
+test checks::timeline_damage_events_skills_and_missing_samples ... ok
+test checks::v6_archived_match_detail_kit_roster_and_timeline ... V6 detail rosters=5 runes_event_timeline=5
+ok
+test checks::visible_roster_reuse_and_round_isolation ... ok
+test client::tests::hidden_players_are_not_queried ... ok
+test client::tests::only_current_bench ... ok
+test desktop::tests::global_shortcuts_keep_original_function_keys ... ok
+test rewards::tests::selected_items_must_be_valid_and_unique ... ok
+test tags::tests::no_gank_label_without_evidence ... ok
+test tags::tests::tags_obey_v6_thresholds_and_missing_values ... ok
+test text::parley_english_word_breaks ... ok
+test text::parley_mixed_chinese_and_english ... ok
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+running 4 tests
+test tests::chinese_words_use_valid_utf8_offsets ... Windows ICU Chinese UTF-8 breaks: [6, 12, 18, 24, 30, 36]
+ok
+test tests::fallback_keeps_game_terms_in_stripped_windows ... ok
+test tests::mixed_names_and_supplementary_ideographs ... ok
+test tests::short_labels_reuse_relative_breaks_and_bound_memory ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 14 tests
+test credentials::tests::accepts_only_the_league_client_lockfile ... ok
+test credentials::tests::authorization_is_basic_riot_token_and_debug_hides_the_token ... ok
+test credentials::tests::decoy_flags_alone_are_not_credentials ... ok
+test credentials::tests::parse_riot_client_credentials_without_confusing_league_flags ... ok
+test credentials::tests::parse_riot_client_rejects_league_only_or_invalid_credentials ... ok
+test credentials::tests::reads_an_unquoted_command_line ... ok
+test credentials::tests::reads_port_and_token_from_a_quoted_command_line ... ok
+test credentials::tests::rejects_a_missing_or_empty_token_and_a_bad_port ... ok
+test events::tests::parses_event_frames_and_ignores_the_rest ... ok
+test events::tests::topic_names_follow_the_per_endpoint_rule ... ok
+test http::tests::a_decode_error_names_the_field ... ok
+test http::tests::an_empty_body_decodes_as_null ... ok
+test http::tests::error_messages_prefer_the_lcu_text ... ok
+test tls::tests::the_bundled_root_builds_a_config ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

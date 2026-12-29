@@ -1,0 +1,1697 @@
+import {Crest} from "crests.slint";
+import {ScrollView,ListView,LineEdit,TextEdit,AboutSlint,Palette} from "std-widgets.slint";
+export struct Row {champion:string,offset:int,slot:int,length:int,tier:int,role:int,rate:int,wr:string,kda:string,score:string,hot:string,rank-name:string,jg:bool,mark:string,key:string, title:string, sub:string, mid:string, end:string, id:int, pic:image, alt:image, on:bool, ok:bool, side:bool}
+export struct Dot {u:float,v:float,kill:bool}
+export struct Chip {kind:int,title:string,tip:string,extra:string,wide:int,left:int,line:int,tone:color,dark:bool}
+export struct Player {
+ info:Row, tag:string, level:string, flex:string, flex-tier:int,
+ revision:string, games:[Row], heroes:[Row], badges:[Chip], lines:int,
+ heat:[Dot], scout-tabs:[Row], scout-tip:string, map-title:string, zones:string, party:color, grouped:bool, note:string, mine:bool,
+ win-tip:string,kda-tip:string,lane-tip:string,win-tone:int,kda-tone:int, lanes:[int],
+ scores:[Row], flash-d:int,flash-f:int,met:[Row]
+}
+export struct Battle {r:Row,kit:[Row],list:[Row],tags:[Row]}
+export global Data {
+    in-out property<int> recommend-tab;in-out property<int> pane;in-out property<int> setting;
+ in-out property<bool> shortcuts;in-out property<bool> lobby;in-out property<bool> upgrade;in-out property<bool> quick;
+ in-out property<bool> show-usage:true;in-out property<bool> show-border:true;in-out property<bool> all-jungle;
+ in-out property<int> delay;in-out property<int> home-size;in-out property<int> hours;
+ in-out property<int> visits;in-out property<int> note-count;
+ in-out property<string> peer;in-out property<string> peer-name;in-out property<string> directory-status;
+ in-out property<[Row]> pinned;in-out property<[Row]> directory;in-out property<[Row]> peers;
+ in-out property<[Row]> encounters;in-out property<[Row]> queue;in-out property<[Row]> pool;
+ in-out property<int> tab-menu:-1; in-out property<length> tab-x;
+ public function open(i:int){Data.dismiss();Data.pane=i;Data.act("desk-open",i,"");}
+ in-out property<Row> account;in-out property <Row> person;
+    in-out property <[Row]> tabs;
+    in-out property <[Row]> recent;
+    in-out property <[Row]> rank-list;
+    in-out property <[Row]> mains;
+    in-out property <[Row]> mastery;
+    in-out property <[Row]> neighbors;
+
+    in-out property <[Row]> modes;
+    in-out property <[Row]> champions;
+    in-out property <[Row]> j-heroes;
+    in-out property <[Row]> lanes;
+    in-out property <[Row]> tips;
+    in-out property <[Row]> events;
+    in-out property <[Battle]> matches;
+    in-out property <[Battle]> members;
+    in-out property <string> profile-key;
+    in-out property <string> profile-note;
+    in-out property <string> empty;
+    in-out property <string> query-key;
+    in-out property <string> expanded-id;
+    in-out property <string> blue-label;
+    in-out property <string> red-label;
+    in-out property <string> j-summary;
+    in-out property <string> j-call;
+    in-out property <string> j-status;
+    in-out property <string> first-camp;
+    in-out property <string> second-camp;
+    in-out property <string> j-news;
+    in-out property <string> j-objects;
+    in-out property <string> j-early;
+    in-out property <string> j-hero;
+    in-out property <string> select-hero;
+    in-out property <string> select-lane;
+    in-out property <int> current-page;
+    in-out property <int> page-count;
+    in-out property <int> page-size;
+    in-out property <[Row]> review-options;
+    in-out property <int> review-tab;
+    in-out property <int> expand-index;
+    in-out property <int> blue-count;
+    in-out property <string> review-status;
+    in-out property <int> selected-pid;
+    in-out property <int> result;
+    in-out property <int> view-mode;
+    in-out property <int> period;
+    in-out property <int> map-side;
+    in-out property <int> option-type;
+    in-out property <bool> mine;
+    in-out property <bool> filters;
+    in-out property <bool> open-options;
+    in-out property <bool> open-stats;
+    in-out property <string> equipment;
+    public function menu(kind:int){Data.option-type=kind; Data.open-options=true;}
+    public function profile-mark(){
+        Data.editing-key=Data.profile-key;Data.mark-text=Data.profile-note;Data.editing=0;
+    }
+    changed query-key=>{if(Data.option-type!=3){Data.open-options=false;}Data.open-stats=false;Data.editing=-1;Data.equipment="";}
+
+    callback frame(int);
+    in-out property <int> allies;
+
+    in-out property <float> list-position;
+    in-out property <int> config-tab;
+    in-out property <[Player]> cards;
+    in-out property <[Row]> teams;
+    in-out property <[Chip]> blue-groups;
+    in-out property <[Chip]> red-groups;
+    in-out property <[Row]> tag-options;
+    in-out property <bool> show-tags;
+    in-out property <int> editing:-1;
+    in-out property <string> editing-key;
+    in-out property <string> mark-text;
+    in-out property <string> popup-text;
+    in-out property <int> popup-kind:-1;
+    in-out property <int> popup-owner:-1;
+    in-out property <length> popup-x;
+    in-out property <length> popup-y;
+    in-out property <bool> hovering;
+    in-out property <bool> hover-open;
+    in-out property <bool> on-popup;
+    in-out property <int> menu-index:-1;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    public function edit-note(index:int){
+        Data.menu-index=-1;Data.hover-open=false;Data.editing-key=Data.cards[index].info.key;
+        Data.mark-text=Data.cards[index].note;Data.editing=index;
+    }
+    public function dismiss(){
+        Data.hover-open=false;Data.hovering=false;Data.on-popup=false;
+        Data.menu-index=-1;Data.editing=-1;Data.show-tags=false;
+    }
+    in-out property <int> sort-order;
+    in-out property <string> hero-name;
+    in-out property <float> live-scroll;
+    in-out property <float> other-scroll;
+    callback act(string,int,string);
+    in-out property <int> page;
+    in-out property <bool> tool-messages;
+    changed page=>{Data.pane=0;Data.tab-menu=-1;Data.dismiss();Data.open-options=false;Data.open-stats=false;Data.equipment="";}
+    in-out property <string> user;
+    in-out property <string> stage;
+    in-out property <string> mode;
+    in-out property <string> notice;
+    in-out property <string> headline;
+    in-out property <string> intro;
+    in-out property <string> ready;
+    in-out property <bool> connected;
+    in-out property <bool> demo;
+    in-out property <bool> accept;
+    in-out property <bool> popup;
+    in-out property <bool> route;
+    in-out property <[Row]> players;
+    in-out property <string> progress;
+    in-out property <string> profile;
+    in-out property <string> rank;
+    in-out property <string> common;
+    in-out property <[Row]> metrics;
+    in-out property <[Row]> history;
+    in-out property <string> filter;
+    in-out property <string> hero-filter;
+    in-out property <string> deep-label;
+    in-out property <bool> can-deep;
+    in-out property <string> jungle;
+    in-out property <string> jungle-sub;
+    in-out property <[Dot]> points;
+    in-out property <string> detail;
+    in-out property <float> review-scroll;
+    changed detail=>{Data.event-idx=-1;Data.review-scroll=0;Data.equipment="";}
+    in-out property <[Row]> prefs;
+    in-out property<[Battle]> reward-panels;
+    in-out property<int> fields;in-out property<int> address;in-out property<int> snippet;
+    in-out property<int> shortcut;in-out property<int> send-delay;in-out property<bool> hero-only;in-out property<[Row]> snippets;
+    in-out property <[Row]> rewards;
+    in-out property <bool> busy;
+    in-out property <string> gift-button;
+    in-out property <string> gift-log;
+    in-out property <int> preset;
+    in-out property <int> side;
+    in-out property <string> preview;
+    in-out property <string> custom;
+    in-out property <bool> sending;
+    in-out property <string> interval;
+    in-out property <string> hand;
+    in-out property <string> target;
+    in-out property <string> note;
+    in-out property <bool> paused;
+    in-out property <bool> public-pool;
+    in-out property <bool> live;
+    in-out property <bool> list-on;
+    in-out property <string> search;
+    in-out property<[Battle]> grid;in-out property<[Row]> curve;
+ in-out property<string> chart-game;in-out property<string> stat-filter;in-out property<string> stats-caption;
+ in-out property<int> event-idx:-1; changed review-tab=>{Data.event-idx=-1;}in-out property<int> chart-metric;in-out property<bool> chart-list;in-out property<bool> chart-individual;
+ in-out property<int> chart-zero;in-out property<string> chart-high;in-out property<string> chart-low;
+ in-out property<string> blue-goals;in-out property<string> red-goals;
+ in-out property<string> blue-bans;in-out property<string> red-bans;
+ in-out property<[Battle]> guide-blocks;in-out property<int> guide-id;
+    in-out property <string> guide;
+    in-out property <string> wishes;
+    in-out property <[Row]> picks;
+    in-out property <int> held;
+}
+component Label inherits Text {
+ color:#efeff2;font-size:13px;vertical-alignment:center;overflow:elide;wrap:no-wrap;
+}
+component Small inherits Label {color:#acacb2;font-size:12px;}
+component H inherits Label {font-size:15px;font-weight:700;}
+component Card inherits Rectangle {background:#262629;border-color:#303034;border-width:0px;border-radius:7px;}
+component Btn inherits Rectangle {
+ in property <string> title;
+ in property <bool> primary;
+ in property <bool> active;
+ in property <bool> quiet;
+ in property <bool> enabled:true;
+ callback clicked;
+ min-width: 30px; preferred-width: txt.preferred-width + 26px; height:34px;
+ background: primary ? (tap.has-hover ? #93f8da : #58e5ce) : active ? #203334 : tap.has-hover ? #404043 : quiet ? transparent : #2d2d31;
+ border-radius:4px;border-width:primary || quiet ? 0 : 1px;border-color:active ? #367669 : #424245;
+ opacity: !enabled ? 0.46 : tap.pressed ? 0.78 : 1;
+ animate background,opacity {duration:120ms;}
+ txt:=Label { text:root.title; font-size:13px;font-weight:root.primary?700:500;horizontal-alignment:center;
+ color:root.primary ? #0c3027 : root.active ? #58e5ce : root.quiet ? #acacb2 : #efeff2; }
+ tap:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+component Toggle inherits Rectangle{
+ in property <bool> on;
+ width:32px;height:18px;border-radius:10px;background:on ? #298e7c : #515155;
+ Rectangle{x:root.on ? 16px:2px;y:2px;width:14px;height:14px;border-radius:8px;background:#ffffff; animate x {duration:130ms;easing:ease-out;}}
+ animate background {duration:130ms;}
+}
+component Setting inherits Rectangle{
+ in property<bool> list-mode;in property<bool> extra;in property <string> title;in property <string> key;in property <bool> on;in property <string> value;
+ height:47px;
+ Label{x:2px;width:parent.width - (root.value==""?52px:126px);text:root.title;color:#efeff2;}
+ if value=="":Toggle{x:parent.width - 40px;y:16px;on:root.on;}
+ if value!="":Label{x:parent.width - 126px;width:120px;color:#58e5ce;text:root.value;horizontal-alignment:right;}
+ Rectangle{height:1px;y:parent.height - 1px;background:#424245;}
+ TouchArea{mouse-cursor:pointer;clicked=>{Data.act(root.list-mode?"list":root.extra?"desk-option":root.value==""?"toggle":"delay",0,root.key);}}
+}
+component Face inherits Rectangle{
+ in property <Row> record; width:38px;height:38px;border-radius:9px;clip:true;background:#203334;
+ Label{visible:root.record.pic.width==0;text:root.record.mark;horizontal-alignment:center;font-size:parent.width*0.42;font-weight:650;color:#82dace;}
+ Image{width:100%;height:100%;source:root.record.pic;image-fit:cover;}
+}
+component RankIcon inherits Image {
+ in property <int> tier;
+ private property <[image]> icons:[@image-url("akari/iron.png"),@image-url("akari/bronze.png"),@image-url("akari/silver.png"),@image-url("akari/gold.png"),@image-url("akari/platinum.png"),@image-url("akari/emerald.png"),@image-url("akari/diamond.png"),@image-url("akari/master.png"),@image-url("akari/grandmaster.png"),@image-url("akari/challenger.png")];
+ visible:tier>0;source:icons[max(0,tier - 1)];image-fit:contain;
+}
+component MatchLine inherits Rectangle{
+ in property <Row> r;in property <int> number;in property <string> owner;
+ height:36px;
+ Rectangle{y:0px;height:parent.height - 2px;border-radius:4px;
+  border-width:Data.show-border?1px:0px;border-color:r.side?#565860:r.on?#2e589d:#963b3b;
+  background:r.side?#303037:r.on?(hot.has-hover?#2a436e:#20304f):(hot.has-hover?#683434:#4e2424);
+  Face{x:9px;width:24px;height:24px;border-radius:3px;record:r;}
+  Label{x:37px;y:parent.height/2 - 16px;width:parent.width - 116px;height:16px;font-size:12px;text:r.title;}
+  Label{x:37px;y:parent.height/2 - 1px;width:parent.width - 109px;height:15px;font-size:10px;color:#dddde5;text:r.sub;}
+  Label{x:101px;y:parent.height/2 - 1px;width:25px;height:15px;font-size:10px;color:r.side?#c8c8ce:r.on?#84c8ff:#ff9292;text:r.end;}
+  Label{x:parent.width - 82px;width:78px;text:r.mid;horizontal-alignment:center;font-size:parent.width<204px?11px:12px;}
+  if hot.has-hover:Label{x:parent.width - 33px;y:parent.height - 13px;height:12px;width:30px;text:"#"+root.number;font-size:10px;horizontal-alignment:right;color:r.on?#84c8ff:#ff9292;}
+  hot:=TouchArea{mouse-cursor:pointer;clicked=>{Data.dismiss();Data.act("match",0,root.owner+"\n"+root.r.key);}}
+ }
+}
+component Inspect inherits TouchArea {
+ in property <int> kind:-1;
+ in property <int> owner:-1;
+ in property <string> description;
+ changed has-hover=>{
+   if(self.has-hover && description!="" && Data.menu-index<0 && Data.editing<0 && !Data.show-tags){
+     Data.popup-text=description;Data.popup-kind=kind;Data.popup-owner=owner;
+     Data.popup-x=self.absolute-position.x + self.width/2;Data.popup-y=self.absolute-position.y;
+     Data.hovering=true;
+   } else if(!self.has-hover && Data.popup-owner==owner && Data.popup-kind==kind && Data.popup-text==description){Data.hovering=false;}
+ }
+}
+component PositionIcon inherits Image{
+ in property <int> role;
+ width:14px;height:14px;image-fit:contain;colorize:#d4d4da;
+ source:[@image-url("akari/Top.svg"),@image-url("akari/Jungle.svg"),@image-url("akari/Middle.svg"),@image-url("akari/Bottom.svg"),@image-url("akari/Support.svg")][max(0,role - 1)];
+}
+component TagChip inherits Rectangle {
+ in property <Chip> chip;
+ in property <int> slot;
+ in property <length> unit:1px;
+ x:chip.left*unit;y:chip.line*19px;width:chip.wide*unit;height:15px;
+ background:hot.has-hover?chip.tone.brighter(15%):chip.tone;border-radius:2px;
+ Label{text:root.chip.title;color:root.chip.dark?#080809:#fff;font-size:11*root.unit;horizontal-alignment:center;}
+ hot:=Inspect{owner:root.slot;kind:root.chip.kind;description:root.chip.tip;
+  mouse-cursor:root.chip.kind==1?pointer:default;
+  clicked=>{if(root.chip.kind==1){Data.edit-note(root.slot);}}
+ }
+}
+component RankLabel inherits Rectangle{
+ in property <int> tier;
+ in property <string> rank;
+ RankIcon{x:0px;width:14px;height:15px;tier:root.tier;}
+ Label{x:root.tier>0?17px:0px;width:parent.width - self.x;text:root.rank;color:root.tier>0?#e2e2e9:#939398;font-size:11px;}
+}
+component PlayerCard inherits Rectangle{
+ in property <Player> p;
+ private property <Row> r:p.info;
+ private property <bool> short:self.height<291px;
+ private property <length> map-h:short?40px:54px;
+ private property <length> chip-y:short?76px:82px;
+ private property <length> tags-y:chip-y + (r.jg?map-h:0px);
+ private property <int> visible-lines:min(p.lines,max(1,floor((self.height - tags-y - 68px)/19px)));
+ private property <length> icon-y:tags-y + visible-lines*19px;
+ private property <length> history-y:icon-y + (Data.show-usage&&p.heroes.length>0?28px:0px);
+ private property <string> player-key:r.key;
+ changed player-key=>{if(Data.menu-index==r.slot||Data.popup-owner==r.slot){Data.dismiss();}}
+ background:#181818;border-width:1px;border-color:p.grouped?p.party.with-alpha(0.82):#303033;border-radius:4px;clip:true;
+ if p.grouped:Path{x:parent.width - 12px;y:0;width:12px;height:12px;fill:p.party;commands:"M 0 0 L 12 0 L 12 12 Z";}
+ Rectangle{x:9px;y:9px;width:42px;height:42px;border-radius:21px;background:#49494b;
+   Face{width:39px;height:39px;border-radius:20px;record:root.r;}
+   if p.level!="":Rectangle{x:25px;y:28px;width:25px;height:14px;border-radius:2px;background:#0a0a0bee;
+    Label{text:p.level;color:#fff;font-size:10px;font-weight:600;horizontal-alignment:center;}
+   }
+ }
+ name:=Label{x:59px;y:9px;height:20px;width:min(self.preferred-width,parent.width - (p.tag==""?90px:127px));font-weight:600;text:r.title;color:p.grouped?p.party:#efeff2;}
+ Label{x:name.x + name.width + 4px;y:10px;height:19px;width:max(0px,parent.width - self.x - 27px);font-size:12px;color:#b5b5c1;text:p.tag;}
+ RankLabel{x:59px;y:33px;height:18px;width:(parent.width - 65px)/2;tier:r.tier;rank:r.rank-name;}
+ RankLabel{x:59px + (parent.width - 65px)/2;y:33px;height:18px;width:(parent.width - 65px)/2;tier:p.flex-tier;rank:p.flex;}
+ TouchArea{x:7px;y:6px;width:parent.width - 37px;height:46px;mouse-cursor:pointer;clicked=>{Data.act("profile",0,r.key);}}
+ Rectangle{x:parent.width - 32px;y:7px;height:23px;width:22px;background:dots.has-hover?#343436:transparent;border-radius:3px;
+  for i in [0,1,2]:Rectangle{width:3px;height:3px;border-radius:2px;y:5px + 5px*i;background:#dddddf;}
+  dots:=TouchArea{mouse-cursor:pointer;clicked=>{Data.hover-open=false;Data.menu-index=r.slot;Data.menu-x=self.absolute-position.x + self.width;Data.menu-y=self.absolute-position.y + self.height;}}
+ }
+ if r.length>0:Rectangle{x:9px;y:53px;width:parent.width - 18px;height:23px;
+   Rectangle{x:0;width:parent.width/3 + (r.wr.character-count>5?26px:0px);
+    HorizontalLayout{alignment:center;spacing:3px;
+      Label{text:r.wr;font-weight:700;color:p.win-tone>0?#7bf1a8:p.win-tone<0?#ff6467:#ffffffcc;}
+      Label{font-size:9px;color:#ffffffe6;text:"("+r.length+")";}
+    }
+    Inspect{owner:r.slot;description:p.win-tip;mouse-cursor:pointer;clicked=>{Data.act("profile",0,r.key);}}
+   }
+   Rectangle{x:parent.width/3 + (r.wr.character-count>5?19px:0px);width:parent.width/3;
+    Label{font-weight:700;text:r.kda;color:p.kda-tone>0?#7bf1a8:p.kda-tone<0?#ff6467:#ffffffcc;horizontal-alignment:center;}
+    Inspect{owner:r.slot;description:p.kda-tip;mouse-cursor:pointer;clicked=>{Data.act("profile",0,r.key);}}
+   }
+   if r.role>0:Rectangle{x:parent.width*2/3;width:parent.width/3;
+    HorizontalLayout{alignment:center;spacing:2px;
+     PositionIcon{role:r.role;}
+     if p.lanes.length>0:Rectangle{width:1px;height:12px;background:#ffffff40;}
+     for pos in p.lanes:PositionIcon{role:pos;width:13px;height:13px;}
+    }
+    Inspect{owner:r.slot;description:p.lane-tip;mouse-cursor:pointer;clicked=>{Data.act("lane-history",r.role,r.key);}}
+   }
+ }
+ if r.jg:Rectangle{x:9px;y:root.chip-y;height:root.map-h - 6px;width:parent.width - 18px;background:map-hover.has-hover?#303034:#212124;border-radius:4px;
+   Rectangle{x:0px;width:parent.height;height:parent.height;clip:true;border-radius:3px;
+    Image{source:@image-url("akari/map11.png");width:100%;height:100%;image-fit:cover;}
+    for pt in p.heat:Rectangle{x:pt.u*parent.width - self.width/2;y:pt.v*parent.height - self.height/2;
+     width:pt.kill?7px:5px;height:self.width;border-radius:4px;background:pt.kill?#ff9532ca:#ffed688c;}
+   }
+   Label{x:parent.height + 9px;y:parent.height/2 - 17px;height:18px;font-size:12px;text:p.map-title;}
+   Small{x:parent.height + 9px;y:parent.height/2;height:17px;font-size:11px;color:#c4c4cd;text:p.zones;}
+   Label{x:parent.width - 17px;width:14px;font-size:16px;color:#aaaaaf;text:"›";}
+   map-hover:=Inspect{kind:50;owner:r.slot;description:p.scout-tip;mouse-cursor:pointer;clicked=>{Data.act("scout",0,r.key);}}
+ }
+ if p.lines>0:tagbox:=Rectangle{
+   x:9px;y:root.tags-y;width:parent.width - 18px;height:root.visible-lines*19px;clip:true;
+   private property <length> unit:min(1px,self.width/222);
+   if root.visible-lines>=p.lines:Rectangle{
+    for c in p.badges:TagChip{slot:r.slot;chip:c;unit:tagbox.unit;}
+   }
+   if root.visible-lines<p.lines:ScrollView{
+    content-width:self.width;content-height:p.lines*19px;
+    for c in p.badges:TagChip{slot:r.slot;chip:c;unit:tagbox.unit;}
+   }
+ }
+ for hero[i] in p.heroes:Rectangle{visible:Data.show-usage;x:9px+23px*i;y:root.icon-y;width:20px;height:20px;
+   background:over.has-hover?#fff:hero.on?#4074b4:#9d4347;border-radius:3px;
+   Face{record:hero;width:18px;height:18px;border-radius:2px;}
+   over:=Inspect{owner:r.slot;description:hero.title;mouse-cursor:pointer;clicked=>{Data.act("hero-history",hero.id,r.key);}}
+ }
+ if p.games.length>0:list:=ListView{
+   x:9px;y:root.history-y;width:parent.width - 18px;
+   private property <length> available:max(33px,root.height - root.history-y - 7px);
+   private property <int> rows:max(1,floor(available / 33px));
+   private property <length> row-height:min(38px, floor(available / rows / 1px)*1px);
+   private property <string> owner:root.player-key;
+   changed owner=>{self.content-y=0px;}
+   height:rows*row-height;
+   changed content-y=>{
+    if(root.r.slot==0){Data.live-scroll=self.content-y/1px;}
+    if(root.r.slot==1){Data.other-scroll=self.content-y/1px;}
+   }
+   for row[i] in root.p.games:MatchLine{r:row;owner:root.r.key;height:list.row-height;number:i+1;}
+ }
+ if p.games.length==0:Rectangle{x:9px;y:root.history-y;height:max(28px,parent.height - self.y - 10px);width:parent.width - 18px;
+   Small{text:r.mid;horizontal-alignment:center;color:r.ok?#ffa899:#a8a8ae;}
+   TouchArea{enabled:r.ok;mouse-cursor:pointer;clicked=>{Data.act("reload-one",0,r.key);}}
+ }
+}
+component Cell inherits Rectangle {
+ in property<string> label;in property<bool> selected;in property<bool> muted;in property<bool> enabled:true;in property<bool> line;
+ in property<int> size:12;
+ callback clicked;
+ width:label-t.preferred-width + 22px;height:28px;border-radius:4px;
+ background:selected?(line?#20403c:#545458):hit.has-hover?#ffffff16:muted?transparent:#ffffff0c;
+ opacity:enabled?hit.pressed?0.7:1:0.38;
+ animate background { duration:100ms; }
+ label-t:=Label{text:root.label;font-size:root.size*1px;color:root.selected&&root.line?#64ead3:root.selected||hit.has-hover?#fff:#dedee4;horizontal-alignment:center;font-weight:root.selected?650:400;}
+ hit:=TouchArea{enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+component DelayControl inherits Rectangle {
+ in property<int> current;
+ in property<int> lower;
+ in property<int> upper;
+ in property<int> step;
+ in property<string> action;
+ in property<bool> immediate;
+ height:30px;
+ Cell{x:0px;width:root.immediate?33px:34px;label:"−";enabled:root.current>root.lower;clicked=>{Data.act(root.action,0,max(root.lower,root.current - root.step)+"");}}
+ LineEdit{x:40px;width:parent.width - 80px;height:root.immediate?29px:30px;input-type:number;
+  property<int> value:root.current;
+  init=>{self.text=self.value+"";}
+  changed value=>{self.text=self.value+"";}
+  callback apply-value();
+  apply-value=>{if(self.text.is-float()){self.text=clamp(self.text.to-float(),root.lower,root.upper)+"";Data.act(root.action,0,self.text);}else{self.text=self.value+"";}}
+  edited=>{if(root.immediate && self.text.is-float()){self.apply-value();}}
+  accepted=>{if(root.immediate){self.text=self.value+"";}else{self.apply-value();}}
+ }
+ Cell{x:parent.width - self.width;width:root.immediate?33px:34px;label:"＋";enabled:root.current<root.upper;clicked=>{Data.act(root.action,0,min(root.upper,root.current+root.step)+"");}}
+}
+
+component TagPopover inherits Rectangle {
+ in property <length> screen-w; in property <length> screen-h;
+ private property <Player> p:Data.cards[max(0,Data.popup-owner)];
+ private property <bool> flash:Data.popup-kind==9;
+ private property <bool> meet:Data.popup-kind==4;
+ private property <bool> score:Data.popup-kind==8||Data.popup-kind==20;
+
+ width:meet?612px:Data.popup-kind==50?438px:score||flash?290px:Data.popup-kind==16?309px:263px;
+ height:Data.popup-kind==50?309px:meet?94px+min(p.met.length,7)*35px:flash?194px:score?335px:min(290px,body.preferred-height + 24px);
+ x:clamp(Data.popup-x - self.width/2,6px,screen-w - self.width - 6px);
+ y:Data.popup-y>self.height + 12px ? Data.popup-y - self.height - 7px : min(screen-h - self.height - 8px,Data.popup-y + (Data.popup-kind==50?53px:22px));
+ background:#2d2d30;border-color:#454549;border-width:1px;border-radius:6px;
+ drop-shadow-color:#00000080;drop-shadow-blur:14px;drop-shadow-offset-y:3px;
+ body:=Text{visible:Data.popup-kind!=50&&!root.score&&!root.meet&&!root.flash;x:13px;y:10px;width:parent.width - 26px;height:parent.height - 20px;
+   color:#eeeeef;text:Data.popup-text;font-size:12px;wrap:word-wrap;vertical-alignment:center;overflow:elide;}
+ if Data.popup-kind==50&&p.scout-tabs.length>0:scout-preview:=Rectangle{
+   private property<int> idx;
+   private property<Row> item:p.scout-tabs[min(idx,p.scout-tabs.length - 1)];
+   H{x:16px;y:9px;height:28px;text:"打野偏好";font-size:14px;}
+   Cell{x:326px;y:8px;width:98px;label:"深度分析 ›";clicked=>{Data.act("scout",item.id,p.info.key);Data.dismiss();}}
+   ScrollView{x:12px;y:43px;width:414px;height:34px;content-height:30px;content-width:p.scout-tabs.length*94px;
+     for hero[i] in p.scout-tabs:Cell{x:94px*i;y:0px;width:91px;label:hero.title;selected:i==scout-preview.idx;line:true;clicked=>{scout-preview.idx=i;}}
+   }
+   Text{x:16px;y:84px;width:406px;height:125px;wrap:word-wrap;font-size:12px;color:#efeff2;overflow:elide;text:item.sub;}
+   Rectangle{x:15px;y:207px;width:408px;height:1px;background:#ffffff20;}
+   Small{x:16px;y:211px;width:405px;height:24px;color:#9bc5ff;text:item.mid;}
+   Small{x:16px;y:236px;width:405px;height:24px;color:#ffa7a7;text:item.end;}
+   Small{x:16px;y:272px;width:405px;height:24px;color:#9e9fa8;text:"按 1 分钟位置推测开野。场次仅统计有记录的样本。";}
+ }
+ if root.flash:flash-box:=Rectangle{
+   private property <int> count:max(1,p.flash-d + p.flash-f);
+   private property <float> rate:p.flash-d / count;
+   private property <angle> angle:rate*360deg;
+   Label{x:14px;y:11px;height:19px;text:"闪现位置分布";font-weight:600;}
+   chart:=Rectangle{x:16px;y:44px;width:85px;height:85px;border-radius:43px;background:#8d72ec;
+     Path{x:0;y:0;width:85px;height:85px;viewbox-width:100;viewbox-height:100;fill:#36bfc8;stroke:#2d2d30;stroke-width:1px;
+       MoveTo{x:50;y:50;}LineTo{x:50;y:0;}
+       ArcTo{radius-x:50;radius-y:50;x:50 + 50*sin(flash-box.angle);y:50 - 50*cos(flash-box.angle);large-arc:flash-box.rate>0.5;sweep:true;}
+       LineTo{x:50;y:50;}
+     }
+   }
+   Label{x:116px;y:48px;height:21px;text:"D 位 "+p.flash-d+" 次（"+round(parent.rate*1000)/10+"%）";font-size:12px;color:#65e0dd;}
+   Label{x:116px;y:73px;height:21px;text:"F 位 "+p.flash-f+" 次（"+round((1 - parent.rate)*1000)/10+"%）";font-size:12px;color:#baabff;}
+   Small{x:116px;y:101px;height:19px;text:"共 "+parent.count+" 场携带闪现";}
+   Text{x:14px;y:144px;height:42px;width:parent.width - 28px;text:Data.popup-text;color:#ceced2;wrap:word-wrap;font-size:12px;}
+ }
+ if root.score:Rectangle{
+   Label{x:15px;y:9px;height:20px;text:"Akari 评分";font-weight:600;}
+   Label{x:parent.width - 138px;y:9px;height:20px;width:122px;text:p.info.score+"   /   17";horizontal-alignment:right;font-weight:600;}
+   for item[i] in p.scores:Rectangle{x:15px;y:36px+i*27px;height:25px;width:parent.width - 30px;
+     private property <int> cap:i<2?1:i==2?3:2;
+     Small{x:0px;y:0px;height:17px;text:item.title;color:#cacacc;}
+     Label{x:parent.width - 102px;y:0px;height:17px;width:102px;text:item.sub+"   /   "+parent.cap;horizontal-alignment:right;font-size:12px;}
+     Rectangle{y:19px;height:4px;border-radius:2px;background:#44444a;
+       Rectangle{x:0px;width:parent.width*min(1,item.rate/(100*(i<2?1:i==2?3:2)));border-radius:2px;background:#5ed6bd;}
+     }
+   }
+   Rectangle{x:15px;y:285px;width:parent.width - 30px;height:1px;background:#49494e;}
+   Text{x:15px;y:291px;width:parent.width - 30px;height:38px;text:Data.popup-text;color:#c1c1c6;font-size:12px;wrap:word-wrap;}
+ }
+ pass:=TouchArea{
+  enabled:root.meet;
+  changed has-hover=>{Data.on-popup=self.has-hover;}
+  if root.meet:Rectangle{
+    Label{x:14px;y:11px;height:20px;font-size:13px;font-weight:600;text:Data.popup-text;}
+    Small{x:14px;y:33px;height:16px;font-size:11px;text:"仅显示近期可核对的对局。点击对局 ID 查看详情。";}
+    Rectangle{x:13px;y:55px;height:24px;width:parent.width - 26px;background:#38383b;border-radius:3px;
+       for lab[i] in ["对局 ID","对局日期","结果","关系","自己","该玩家"]:Small{x:[10px,122px,217px,265px,309px,448px][i];text:lab;font-size:11px;}
+    }
+    ListView{x:13px;y:80px;height:parent.height - 92px;width:parent.width - 26px;
+     for game in root.p.met:Rectangle{height:35px;background:hover-id.has-hover?#414147:#323235;
+       Label{x:10px;width:104px;text:game.key;font-size:12px;color:#78d7f3;}
+       Small{x:122px;width:94px;text:game.title;}
+       Small{x:217px;width:43px;text:game.end;color:game.on?#77bdff:#fe9696;}
+       Small{x:271px;width:25px;text:game.hot;}
+       Face{x:309px;width:22px;height:22px;record:game;border-radius:4px;}
+       Label{x:337px;width:105px;text:game.sub;font-size:12px;}
+       Image{x:448px;width:22px;height:22px;source:game.alt;image-fit:contain;}
+       Label{x:476px;width:100px;text:game.mid;font-size:12px;}
+       hover-id:=TouchArea{mouse-cursor:pointer;clicked=>{Data.dismiss();Data.act("match",0,root.p.info.key+"\n"+game.key);}}
+     }
+    }
+  }
+ }
+}
+component PlayerMenu inherits Rectangle{
+ private property <Player> p:Data.cards[Data.menu-index];
+ private property <Row> r:p.info;
+ private property <[string]> lanes:["","上路","打野","中路","下路","辅助"];
+ TouchArea{clicked=>{Data.menu-index=-1;}}
+ Rectangle{width:185px;height:191px;x:clamp(Data.menu-x - self.width,6px,root.width - self.width - 6px);
+   y:clamp(Data.menu-y,6px,root.height - self.height - 6px);
+   background:#303034;border-color:#45454b;border-width:1px;border-radius:6px;
+   for item[i] in ["标记此玩家","收集「"+r.hot+"」的战绩","收集「"+root.lanes[r.role]+"」的战绩","查看战绩","重新加载","发送预览"]:Rectangle{
+     x:5px;y:5px+i*30px;width:parent.width - 10px;height:30px;border-radius:3px;
+     background:pick.has-hover?#444449:transparent;
+     Label{x:9px;width:parent.width - 14px;text:item;color:pick.enabled?#ebebef:#85858c;font-size:13px;}
+     pick:=TouchArea{mouse-cursor:pointer;enabled:i==0?!p.mine:i==1?r.id>0:i==2?r.role>0:i==4?!Data.demo:true;
+      clicked=>{
+       if(i==0){Data.edit-note(r.slot);}else{
+          Data.act(["","hero-history","lane-history","profile","reload-one","send-one"][i],i==1?r.id:i==2?r.role:0,r.key);
+          Data.menu-index=-1;
+       }
+      }
+     }
+   }
+ }
+}
+component NoteEditor inherits Rectangle{
+ background:#00000080;
+ TouchArea{clicked=>{Data.editing=-1;}}
+ Card{width:382px;height:253px;border-width:1px;border-color:#414145;
+   H{x:18px;y:12px;height:27px;width:320px;text:"标记此玩家    "+(Data.page==1?Data.profile:Data.cards[Data.editing].info.title);}
+   TextEdit{x:17px;y:48px;width:348px;height:108px;text<=>Data.mark-text;wrap:word-wrap;}
+   Small{x:18px;y:159px;height:24px;width:346px;text:"备注和玩家编号保存在程序目录，同目录的其他账号可见。";}
+   Btn{x:17px;y:198px;width:78px;quiet:true;title:"删除";enabled:(Data.page==1?Data.profile-note:Data.cards[Data.editing].note)!="";clicked=>{Data.act("mark",0,Data.editing-key+"\n");Data.editing=-1;}}
+   Btn{x:192px;y:198px;width:78px;title:"取消";clicked=>{Data.editing=-1;}}
+   Btn{x:277px;y:198px;width:88px;primary:true;title:"保存";enabled:Data.mark-text!="" && Data.mark-text.character-count<=160;clicked=>{Data.act("mark",0,Data.editing-key+"\n"+Data.mark-text);Data.editing=-1;}}
+ }
+}
+component TagSettings inherits Rectangle{
+ background:#00000060;
+ TouchArea{clicked=>{Data.show-tags=false;}}
+ Card{width:606px;height:508px;border-width:1px;border-color:#444448;
+  H{x:22px;y:16px;height:30px;text:"玩家卡片标签";font-size:16px;}
+  Btn{x:parent.width - 46px;y:12px;width:36px;height:36px;title:"×";quiet:true;clicked=>{Data.show-tags=false;}}
+  Small{x:22px;y:47px;height:24px;text:"按对局数据和触发条件显示。更改立即生效。";}
+  for r[i] in Data.tag-options:Rectangle{
+   x:16px+mod(i,2)*289px;y:80px+floor(i/2)*31px;height:30px;width:279px;
+   background:sw.has-hover?#36363a:transparent;border-radius:4px;
+   Label{x:7px;width:220px;text:r.title;font-size:13px;}
+   Toggle{x:parent.width - 42px;on:r.on;}
+   sw:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("tag-switch",r.id,"");}}
+  }
+  Rectangle{x:20px;y:434px;height:1px;width:parent.width - 40px;background:#414144;}
+  for item[i] in ["原版默认","全部显示","全部关闭"]:Btn{x:21px+94px*i;y:453px;width:86px;height:33px;title:item;clicked=>{Data.act("tag-preset",i,"");}}
+  if !Data.demo:Btn{x:366px;y:453px;width:112px;height:33px;title:"保存到本机";clicked=>{Data.act("save",0,"");Data.show-tags=false;}}
+  Btn{x:493px;y:453px;width:91px;height:33px;primary:true;title:"完成";clicked=>{Data.show-tags=false;}}
+ }
+}
+component Team inherits Rectangle {
+ in property <bool> enemy;
+ in property <int> count;
+ in property <int> cols;
+ in property <length> card-width;
+ in property <length> card-height;
+ private property <Row> team:Data.teams[enemy?1:0];
+ width:(card-width + 4px)*min(count,cols) - 4px;
+ height:28px + ceil(count/cols)*(card-height + 8px) - 8px;
+ Rectangle{x:0;y:4px;width:12px;height:12px;border-radius:6px;background:team.side?#ff4444:#43bdf6;border-color:#ffffff47;border-width:1px;}
+ H{x:20px;y:0;height:20px;width:42px;text:team.title;}
+ if team.wr!="":Rectangle{x:63px;y:0px;height:20px;width:parent.width - 63px;
+   rate:=Label{x:0px;width:self.preferred-width;text:team.wr;font-weight:700;font-size:14px;color:team.rate>=50?#4cc69d:#ff6161;}
+   Rectangle{x:rate.width + 8px;width:1px;height:13px;background:#3c3c40;}
+   Label{x:rate.width + 17px;width:64px;font-size:14px;text:team.kda;}
+   Inspect{x:0;width:rate.width + 10px;description:"胜率 "+team.wr+"（"+team.end+"）";}
+   Inspect{x:rate.width + 14px;width:48px;description:"KDA "+team.kda;}
+   if (root.enemy?Data.red-groups.length:Data.blue-groups.length)>0:Rectangle{x:rate.width + 57px;width:1px;height:13px;background:#3c3c40;}
+   HorizontalLayout{x:rate.width + 66px;y:2px;height:16px;spacing:8px;alignment:start;
+    for g in (root.enemy?Data.red-groups:Data.blue-groups):Rectangle{width:g.extra==""?34px:79px;height:16px;
+       Rectangle{x:0px;width:34px;background:g.tone;border-radius:3px;
+         Label{text:g.title;color:g.dark?#090909:#fff;font-size:12px;horizontal-alignment:center;}
+       }
+       if g.extra!="":Rectangle{x:33px;width:46px;background:g.extra=="胜率队"?#7e2c85:#893b3b;border-radius:2px;
+         Label{text:g.extra;font-size:12px;horizontal-alignment:center;}
+       }
+       Inspect{kind:2;description:g.tip;}
+    }
+   }
+ }
+ for n[i] in root.count:PlayerCard{
+   x:mod(i,root.cols)*(root.card-width + 4px);
+   y:28px+floor(i/root.cols)*(root.card-height+8px);
+   width:root.card-width;height:root.card-height;p:Data.cards[i+(root.enemy?Data.allies:0)];
+ }
+}
+component Live inherits Rectangle{
+ if Data.players.length==0:VerticalLayout{alignment:center;spacing:15px;
+    Image{source:Data.connected?@image-url("akari/Games24Filled.svg"):@image-url("akari/PlugConnected24Filled.svg");height:58px;colorize:#616166;image-fit:contain;}
+    Label{text:Data.connected?"暂无正在进行的对局":Data.headline;horizontal-alignment:center;font-size:16px;color:#d7d7dc;}
+    Small{text:Data.intro;horizontal-alignment:center;}
+ }
+ if Data.players.length>0:teams:=ScrollView{
+  content-width:self.width;
+  private property <int> cols:max(2,min(5,floor((self.width - 28px)/226px)));
+  private property <length> cw:min(240px,(self.width - 28px)/self.cols - 4px);
+  private property <bool> single:Data.allies==0 || Data.players.length==Data.allies;
+  private property <length> ch:self.cols<5?339px:self.single?max(339px,self.height - 60px):max(235px,(self.height - 48px)/2 - 28px);
+  VerticalLayout{padding-top:16px;padding-bottom:16px;alignment:start;spacing:16px;
+   if Data.allies>0:Rectangle{height:blue.height;
+     blue:=Team{count:Data.allies;card-width:teams.cw;cols:teams.cols;card-height:teams.ch;}
+   }
+   if Data.players.length>Data.allies:Rectangle{height:red.height;
+     red:=Team{count:Data.players.length - Data.allies;card-width:teams.cw;cols:teams.cols;card-height:teams.ch;enemy:true;}
+   }
+  }
+ }
+}
+component Mini inherits Rectangle{
+ in property <image> icon;
+ in property <bool> active;
+ in property <bool> close;
+ callback go;
+ background:hit.has-hover?(root.close?#d82e41:#ffffff13):active?#ffffff0d:transparent;
+ Image{width:16px;height:16px;source:root.icon;colorize:root.active?#53ead1:hit.has-hover?#ffffff:#b0b0b7;}
+ hit:=TouchArea{mouse-cursor:pointer;clicked=>{root.go();}}
+}
+component Zone inherits Rectangle {background:#202023;border-radius:4px;}
+component WishEditor inherits Rectangle{
+ in-out property<int> moving:-1;
+ property<int> origin:-1;
+ LineEdit{x:0px;y:0px;height:32px;width:330px;placeholder-text:"搜索英雄名、英文名或编号";edited=>{Data.act("desk-filter",0,self.text);}}
+ H{x:361px;y:0px;height:32px;text:"候抢优先级    "+Data.queue.length;}
+ Small{x:535px;y:0px;height:32px;text:"拖动排序，靠前优先";}
+ Zone{x:0px;y:47px;width:333px;height:parent.height - 106px;
+  if Data.pool.length==0:Small{text:Data.connected||Data.demo?"未找到英雄":"登录客户端后读取可用英雄";horizontal-alignment:center;}
+  ListView{x:7px;y:7px;width:parent.width - 14px;height:parent.height - 14px;
+   for c in Data.pool:Rectangle{height:41px;
+    Rectangle{height:39px;background:c.on?#19433d:t.has-hover?#36363a:transparent;border-radius:4px;
+     Face{x:8px;width:26px;height:26px;record:c;}
+     Label{x:46px;text:c.title;}
+     Label{x:parent.width - 56px;text:c.on?"已添加":"＋";color:#75e4d0;}
+     t:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("star",c.id,"");}}
+    }
+   }
+  }
+ }
+ Zone{x:356px;y:47px;width:336px;height:parent.height - 106px;
+  if Data.queue.length==0:Small{text:"从左侧添加英雄";horizontal-alignment:center;}
+  queue-list:=ListView{x:7px;y:7px;width:parent.width - 14px;height:parent.height - 14px;
+   for c[i] in Data.queue:Rectangle{height:41px;
+    Rectangle{height:39px;background:i==root.moving?#26524a:drag-row.has-hover&&i==drag-row.drop-index?#37373d:#2d2d31;border-radius:4px;
+     for nn in 3:Rectangle{x:8px;y:14px+nn*4px;width:10px;height:1px;background:#a3a4ab;}
+     Small{x:25px;text:i+1;}
+     Face{x:48px;width:26px;height:26px;record:c;}
+     Label{x:84px;width:114px;text:c.title;}
+     Cell{x:205px;width:30px;label:"↑";enabled:i>0;clicked=>{Data.act("desk-wish",i - 1,c.id+"");}}
+     Cell{x:238px;width:30px;label:"↓";enabled:i+1<Data.queue.length;clicked=>{Data.act("desk-wish",i+1,c.id+"");}}
+     Cell{x:272px;width:31px;label:"×";muted:true;clicked=>{Data.act("star",c.id,"");}}
+    }
+   }
+  }
+  // Capture drags outside the flickable so a vertical drag cannot become a list scroll.
+  drag-row:=TouchArea{x:7px;y:7px;width:201px;height:min(queue-list.height,Data.queue.length*41px);
+   mouse-cursor:move;
+   property<int> drop-index:clamp(floor((self.mouse-y - queue-list.content-y) / 41px),0,max(0,Data.queue.length - 1));
+   scroll-event(e)=>{queue-list.content-y=clamp(queue-list.content-y+e.delta-y,min(0px,queue-list.height - Data.queue.length*41px),0px);return accept;}
+   moved=>{if(self.pressed&&root.origin>=0){root.moving=self.drop-index;}}
+   pointer-event(e)=>{
+    if(e.kind==PointerEventKind.down&&e.button==PointerEventButton.left){root.origin=self.drop-index;root.moving=self.drop-index;}
+    if(e.kind==PointerEventKind.up&&e.button==PointerEventButton.left){
+     if(root.origin>=0&&root.origin<Data.queue.length&&root.origin!=self.drop-index){Data.act("desk-wish",self.drop-index,Data.queue[root.origin].id+"");}
+     root.origin=-1;root.moving=-1;
+    }
+    if(e.kind==PointerEventKind.cancel){root.origin=-1;root.moving=-1;}
+   }
+  }
+ }
+ Small{x:2px;y:parent.height - 38px;height:33px;text:"名单立即生效。开启收藏候抢后，仅在公共池内换人。";}
+ Btn{x:459px;y:parent.height - 38px;width:118px;title:"完成";clicked=>{Data.pane=0;}}
+ Btn{x:586px;y:parent.height - 38px;width:106px;title:"保存偏好";primary:true;clicked=>{Data.act("save",0,"");Data.pane=0;}}
+}
+component DeskLayer inherits Rectangle {
+ background:#05080eba;
+ init=>{if(Data.pane!=2){keys.focus();}}
+ TouchArea{clicked=>{Data.pane=0;}}
+ keys:=FocusScope{key-pressed(e)=>{if(e.text==Key.Escape){Data.pane=0;return accept;}return reject;}
+ Card{width:736px;height:min(parent.height - 38px,514px);background:#242427;border-width:1px;border-color:#414147;
+    drop-shadow-blur:20px;drop-shadow-color:#00000068;TouchArea{}
+    H{x:23px;y:12px;height:32px;font-size:16px;text:["","设置","搜索玩家","编辑目标英雄","对局设置","全部英雄成就","相遇记录","筛选同场玩家","快捷键"][Data.pane];}
+    Cell{x:680px;y:12px;width:36px;label:"×";size:19;muted:true;clicked=>{Data.pane=0;}}
+    if Data.pane==1:Rectangle{x:22px;y:55px;width:692px;height:parent.height - 70px;
+       Rectangle{height:1px;y:33px;background:#44444a;}
+       for name[i] in ["基本设置","战绩查询","实时对局","数据管理","关于"]:Cell{x:i*102px;y:0px;width:96px;label:name;selected:Data.setting==i;line:true;muted:true;clicked=>{Data.setting=i;}}
+       Rectangle{x:Data.setting*102px;y:32px;height:2px;width:96px;background:#6cebd3;animate x{duration:140ms;}}
+       Zone{x:0;y:53px;height:270px;width:parent.width;
+        VerticalLayout{padding:17px;spacing:8px;alignment:start;
+         H{height:26px;text:["常用设置","战绩列表","玩家卡片","本地数据","League Akari    ·    Native 0.3.1"][Data.setting];}
+         if Data.setting==0:Setting{title:"开局自动接受对局";key:"auto";on:Data.accept;}
+         if Data.setting==0:Setting{title:"选人时显示推荐与公共备战席";key:"popup";on:Data.popup;}
+         if Data.setting==0:Setting{title:"启用全局快捷键";key:"hotkeys";on:Data.shortcuts;}
+         if Data.setting==0:Small{height:26px;text:"选人名单、联网推荐和自动接受延迟可在「自动化」中调整。";}
+         if Data.setting==1:HorizontalLayout{height:41px;spacing:7px;Label{text:"默认每页战绩";horizontal-stretch:1;} for n in [10,20,50]:Cell{width:72px;label:n+" 项";selected:Data.home-size==n;line:true;clicked=>{Data.act("desk-page",n,"");}}}
+         if Data.setting==1:Setting{title:"在组队房间查询可见玩家";key:"lobby";on:Data.lobby;}
+         if Data.setting==1:Setting{title:"选人时切换到实时对局";key:"route";on:Data.route;}
+         if Data.setting==1:Small{height:28px;text:"每位玩家保留最近 50 场。加载阶段复用已查询的队友，只补充新成员。";}
+         if Data.setting==2:Setting{title:"显示常用英雄";key:"usage";extra:true;on:Data.show-usage;}
+         if Data.setting==2:Setting{title:"显示战绩边框";key:"borders";extra:true;on:Data.show-border;}
+         if Data.setting==2:Setting{title:"展示非打野玩家的打野样本";key:"jungle";extra:true;on:Data.all-jungle;}
+         if Data.setting==2:HorizontalLayout{alignment:start;spacing:12px;height:34px;Btn{title:"玩家排序";clicked=>{Data.open(4);}}Btn{title:"卡片标签";clicked=>{Data.pane=0;Data.show-tags=true;}}}
+         if Data.setting==3:HorizontalLayout{height:40px;Label{text:"最近访问     "+Data.visits+" 人";horizontal-stretch:1;}Btn{title:"清空最近访问和置顶";clicked=>{Data.act("desk-clear",0,"");}}}
+         if Data.setting==3:Label{height:32px;text:"当前账号标记    "+Data.note-count+" 人     ·     在玩家卡片上可编辑或删除标记";}
+         if Data.setting==3:Small{height:68px;text:"搜索记录和好友仅在内存中使用。玩家标记另存于程序目录。\n点击「保存偏好」才会把选项和候抢顺序保存到 akari-native.prefs.json。\n离开网吧前请检查本地标记和配置文件。";}
+         if Data.setting==4:Label{height:52px;text:"基于 League Akari 1.5.1    ·    Rust + Slint    ·    Windows x64\n许可与第三方组件见 THIRD-PARTY.txt。";}
+         if Data.setting==4:AboutSlint{width:210px;height:126px;}
+        }
+       }
+       Small{x:0;y:parent.height - 39px;height:34px;width:449px;text:Data.notice!=""?Data.notice:"更改立即生效，默认只保留至本次退出。";}
+       Btn{x:479px;y:parent.height - 39px;width:86px;title:"完成";clicked=>{Data.pane=0;}}
+       Btn{x:574px;y:parent.height - 39px;width:118px;primary:true;title:"保存偏好";clicked=>{Data.act("save",0,"");}}
+    }
+    if Data.pane==2:directory-pane:=Rectangle{x:20px;y:57px;width:696px;height:parent.height - 74px;
+      in-out property<int> section;
+      Zone{x:0;width:188px;
+       for nm[i] in ["最近访问","我的好友","当前对局"]:Cell{x:9px;y:10px+i*43px;width:170px;height:37px;line:true;muted:true;label:nm;selected:directory-pane.section==i;clicked=>{directory-pane.section=i;Data.act("desk-filter",i,search-text.text);}}
+       Rectangle{y:148px;x:14px;width:160px;height:1px;background:#ffffff18;}
+       Small{x:17px;y:160px;height:26px;text:"置顶玩家";}
+       for pinned[i] in Data.pinned:Cell{x:10px;y:191px+i*34px;width:168px;visible:i<6;label:"★  "+pinned.title;muted:true;clicked=>{Data.pane=0;Data.act("q-tab",0,pinned.key);}}
+      }
+      search-text:=LineEdit{init=>{self.focus();}x:207px;y:1px;width:381px;height:34px;placeholder-text:"搜索游戏名#标签，或筛选下方玩家";edited=>{Data.act("desk-filter",directory-pane.section,self.text);}accepted=>{Data.pane=0;Data.act("search",0,self.text);}}
+      Btn{x:598px;y:1px;width:94px;primary:true;title:"查询";clicked=>{Data.pane=0;Data.act("search",0,search-text.text);}}
+      Small{x:209px;y:45px;height:29px;text:Data.directory.length+" 位玩家";}
+      if Data.directory.length==0:Small{x:203px;y:154px;width:492px;height:68px;horizontal-alignment:center;text:directory-pane.section==1&&Data.directory-status!=""?Data.directory-status:"没有匹配的玩家\n可在上方输入游戏名和标签查询";}
+      ListView{x:206px;y:77px;width:490px;height:parent.height - 81px;
+       for user in Data.directory:Rectangle{height:57px;
+        Zone{x:0;y:2px;height:52px;width:parent.width - 9px;background:hit.has-hover?#34363b:#1c1c20;
+         Face{x:12px;width:34px;height:34px;record:user;border-radius:6px;}
+         Label{x:59px;y:5px;height:22px;width:294px;text:user.title;font-weight:600;}
+         Small{x:59px;y:26px;height:19px;text:user.sub==""?"查看战绩":user.sub;}
+         hit:=TouchArea{mouse-cursor:pointer;clicked=>{Data.pane=0;Data.act("q-tab",0,user.key);}}
+         if user.ok:Cell{x:parent.width - 104px;width:57px;label:user.on?"取消置顶":"置顶";selected:user.on;line:true;clicked=>{Data.act("desk-pin",0,user.key);}}
+         if user.side:Cell{x:parent.width - 43px;width:31px;label:"×";muted:true;clicked=>{Data.act("desk-forget",0,user.key);}}
+        }
+       }
+      }
+    }
+    if Data.pane==3:WishEditor{x:20px;y:57px;width:696px;height:parent.height - 75px;}
+    if Data.pane==4:Rectangle{x:24px;y:66px;width:688px;height:parent.height - 80px;
+     H{height:29px;y:0px;text:"玩家排序";}
+     for name[i] in ["按位置","按胜率","按 KDA","按评分","原始顺序","预组队"]:Cell{x:i*115px;y:44px;width:106px;height:35px;label:name;line:true;selected:Data.sort-order==i;clicked=>{Data.act("sort-live",i,"");Data.pane=0;}}
+     Setting{y:110px;title:"展示非打野玩家的打野路径样本";key:"jungle";extra:true;on:Data.all-jungle;}
+     Setting{y:164px;title:"显示常用英雄";key:"usage";extra:true;on:Data.show-usage;}
+     Setting{y:218px;title:"显示战绩边框";key:"borders";extra:true;on:Data.show-border;}
+     Btn{x:0px;y:294px;title:"更多对局设置";clicked=>{Data.setting=2;Data.open(1);}}
+     Btn{x:566px;y:294px;width:122px;title:"完成";primary:true;clicked=>{Data.pane=0;}}
+    }
+    if Data.pane==5||Data.pane==6||Data.pane==7:Rectangle{x:22px;y:54px;width:694px;height:parent.height - 70px;
+      if Data.pane==7:LineEdit{x:0;y:0;width:411px;height:32px;placeholder-text:"筛选已读取名单中的玩家";edited=>{Data.act("desk-filter",0,self.text);}}
+      if Data.pane==7:Cell{x:560px;y:0px;label:"不限玩家";clicked=>{Data.act("desk-peer",0,"");Data.pane=0;}}
+      if Data.pane!=7:Small{x:0;y:0;height:30px;text:Data.pane==5?"按成就点排序，点击英雄筛选战绩":"点击记录打开单局详情";}
+      ListView{x:0px;y:42px;height:parent.height - 47px;
+        for item in (Data.pane==7?Data.peers:Data.pane==6?Data.encounters:Data.mastery):Rectangle{height:44px;
+          Zone{x:0;width:parent.width - 10px;height:40px;background:tap.has-hover?#39393e:#1e1e21;
+           if Data.pane==5:Face{x:10px;record:item;height:28px;width:28px;}
+           Label{x:49px;width:332px;text:item.title;}
+           Small{x:394px;width:122px;text:item.sub;}
+           Label{x:530px;text:Data.pane==6?item.on?"队友":"对手":Data.pane==7?item.on?"已选":"选择":item.end;color:#72e3ce;}
+           tap:=TouchArea{mouse-cursor:pointer;clicked=>{if(Data.pane==6){Data.act("desk-encounter",0,item.key);}else if(Data.pane==5){Data.act("q-hero",item.id,"");}else{Data.act("desk-peer",0,item.key);}Data.pane=0;}}
+          }
+        }
+      }
+    }
+ }
+ }
+}
+component ReaderTabs inherits Rectangle {
+ in-out property<int> hovered:-1;
+ in-out property<bool> shifted;
+ Rectangle{y:parent.height - 1px;height:1px;background:#303032;}
+ Cell{x:8px;y:3px;width:76px;label:"＋  查询";muted:true;clicked=>{Data.open(2);}}
+ for tab[i] in Data.tabs:Rectangle{
+   private property<length> size:min(160px,(root.width - 190px) / max(1,Data.tabs.length));
+   width:size - 2px;x:90px+i*size;y:1px;height:33px;
+   background:root.hovered==i?#24433f:tab.on?#ffffff0d:t.has-hover?#ffffff09:transparent;border-radius:4px;
+   if tab.on:Rectangle{height:2px;y:31px;background:#62e7d1;}
+   if size>108px:Face{x:9px;width:19px;height:19px;border-radius:4px;record:tab;}
+   Label{x:parent.size>108px?35px:6px;width:parent.width - self.x - 25px;text:tab.title;color:tab.on?#65e7d4:#cdced2;font-size:12px;}
+   t:=TouchArea{mouse-cursor:pointer;
+      moved=>{if(self.pressed&&abs(self.mouse-x - self.pressed-x)>6px){root.shifted=true;root.hovered=clamp(i+floor(self.mouse-x / parent.size),0,Data.tabs.length - 1);}}
+      clicked=>{if(!root.shifted){Data.act("q-tab",0,tab.key);}}
+      double-clicked=>{if(!root.shifted){Data.act("q-close",0,tab.key);}}
+      pointer-event(e)=>{
+        if(e.kind==PointerEventKind.down){root.shifted=false;
+          if(e.button==PointerEventButton.middle){Data.act("q-close",0,tab.key);}
+          if(e.button==PointerEventButton.right){Data.tab-menu=i;Data.tab-x=self.absolute-position.x+self.mouse-x;}
+        }
+        if(e.kind==PointerEventKind.up&&root.hovered>=0){Data.act("desk-tab",root.hovered,tab.key);root.hovered=-1;}
+        if(e.kind==PointerEventKind.cancel){root.hovered=-1;}
+      }
+   }
+   Cell{x:parent.width - 24px;width:21px;height:22px;label:"×";size:15;muted:true;clicked=>{Data.act("q-close",0,tab.key);}}
+ }
+ Cell{x:parent.width - 92px;y:3px;width:79px;label:"返回对局";muted:true;clicked=>{Data.act("page",0,"");}}
+}
+component ProfileHeader inherits Rectangle {
+ in property<bool> narrow;
+ height:112px;
+ Face{x:16px;y:24px;width:64px;height:64px;border-radius:9px;record:Data.person;}
+ if Data.person.id>0:Rectangle{x:50px;y:71px;width:34px;height:20px;background:#303034;border-width:1px;border-color:#68686f;border-radius:6px;
+  Label{text:Data.person.id;font-size:11px;font-weight:700;horizontal-alignment:center;}
+ }
+ Label{x:98px;y:Data.person.sub==""?38px:26px;height:34px;width:ranks.x - 104px;font-size:20px;font-weight:700;text:Data.person.title;color:name-hit.has-hover?#6ee6d2:#f6f6f8;}
+ Small{x:98px;y:60px;width:ranks.x - 109px;height:24px;font-size:14px;text:Data.person.sub+(Data.person.ok?"   ·   隐私":"");}
+ name-copy:=TextInput{width:1px;height:1px;opacity:0;text:Data.profile;read-only:true;}
+ name-hit:=TouchArea{x:96px;y:24px;width:ranks.x - 106px;height:64px;mouse-cursor:pointer;clicked=>{name-copy.select-all();name-copy.copy();name-copy.clear-selection();Data.act("q-copied",0,"");}}
+ ranks:=Rectangle{x:root.narrow?parent.width - 395px:parent.width - 648px;width:root.narrow?272px:496px;
+  for r[i] in Data.rank-list:Rectangle{width:(parent.width - 16px)/2;x:i*(self.width+16px);height:108px;y:2px;border-radius:8px;background:#202023;
+    Small{x:12px;y:9px;height:17px;text:r.title;color:#a4a6af;}
+    if !root.narrow:Crest{x:0px;y:16px;width:94px;height:94px;tier:r.tier;}
+
+    Rectangle{x:root.narrow?12px:94px;width:parent.width - self.x - 5px;
+     H{y:r.mid==""?45px:29px;height:24px;text:r.sub;font-size:root.narrow?13px:15px;}
+     Small{y:54px;height:20px;text:r.mid;font-size:root.narrow?11px:12px;}
+     if r.end!="":Small{x:0px;y:77px;width:26px;height:16px;font-size:10px;text:"最高";}
+     if r.end!="":RankIcon{x:25px;y:75px;height:19px;width:19px;tier:r.role;}
+     if r.end!="":Small{x:47px;y:77px;height:16px;font-size:11px;text:r.end;color:#d5d5dd;}
+    }
+  }
+ }
+ if !Data.mine:Rectangle{x:parent.width - 112px;width:42px;height:42px;background:#ffffff0f;border-radius:5px;
+  Mini{icon:@image-url("akari/Edit24Regular.svg");go=>{Data.profile-mark();}}
+ }
+ Rectangle{x:parent.width - 61px;width:42px;height:42px;background:#ffffff0f;border-radius:5px;
+  Mini{icon:@image-url("akari/ArrowClockwise24Regular.svg");go=>{Data.act("refresh",0,"");}}
+ }
+}
+component PageButtons inherits Rectangle{
+ height:30px;
+ Cell{x:0px;width:74px;label:Data.page-size+" 项  ▼";clicked=>{Data.menu(1);}}
+ Cell{x:82px;width:31px;label:"‹";size:18;enabled:Data.current-page>1;clicked=>{Data.act("q-page",Data.current-page - 2,"");}}
+ Cell{x:115px;width:53px;label:Data.current-page+" / "+Data.page-count;muted:true;clicked=>{Data.menu(2);}}
+ Cell{x:170px;width:31px;label:"›";size:18;enabled:Data.current-page<Data.page-count;clicked=>{Data.act("q-page",Data.current-page,"");}}
+ Cell{x:207px;width:61px;label:"筛选";selected:Data.filters;line:true;clicked=>{Data.menu(3);}}
+}
+component SidePanel inherits Rectangle {
+ private property<string> context:Data.query-key;
+ rail:=ScrollView{content-width:self.width;content-height:stack.height + 18px;
+  stack:=VerticalLayout{x:0px;y:0px;width:300px;height:self.preferred-height;spacing:8px;alignment:start;
+   Zone{height:100px;
+    Small{x:16px;y:12px;height:29px;text:"模式 / 队列";}
+    Cell{x:103px;y:12px;width:181px;label:Data.filter+"     ▼";clicked=>{Data.menu(0);}}
+    PageButtons{x:16px;y:56px;width:268px;}
+   }
+   if Data.filters:Zone{height:43px;
+    Small{x:15px;width:193px;text:(Data.hero-name!=""?Data.hero-name+"  ·  ":"")+["全部结果","胜利","失败","无效场次"][Data.result]+"  ·  "+Data.history.length+" 场";color:#68ddcb;}
+    Cell{x:222px;width:66px;label:"清除 ×";muted:true;clicked=>{Data.act("q-reset",0,"");}}
+   }
+   if Data.profile-note!="":Zone{height:note.preferred-height + 29px;
+    note:=Text{x:16px;y:12px;width:268px;wrap:word-wrap;color:#efcd9b;font-size:12px;text:Data.profile-note;}
+    TouchArea{mouse-cursor:pointer;clicked=>{Data.profile-mark();}}
+   }
+   Zone{height:Data.tips.length>0?80px:46px;
+     H{x:15px;y:9px;height:27px;font-size:14px;text:"打野分析";}
+     if Data.tips.length>0:Small{x:88px;y:10px;height:25px;width:120px;text:Data.j-summary;color:#f0c38b;font-size:11px;}
+     Cell{x:207px;y:9px;width:78px;height:27px;label:Data.view-mode==0?"查看详情 ›":"‹ 返回战绩";line:true;selected:Data.view-mode==1;clicked=>{Data.act("q-panel",1 - Data.view-mode,"");}}
+     if Data.tips.length>0:Small{x:16px;y:40px;height:24px;text:Data.j-call;font-size:13px;color:#75e5d2;}
+   }
+   if Data.metrics.length>0:Zone{height:327px;
+    H{x:16px;y:9px;height:24px;font-size:16px;text:"总览";}
+    Small{x:150px;y:11px;width:134px;height:20px;text:Data.history.length+" 场战绩";horizontal-alignment:right;}
+    for m[i] in Data.metrics:Rectangle{x:16px;y:42px + 26px*i+(i>=7?12px:0px);width:268px;height:22px;
+     Small{x:0px;width:108px;text:m.title;color:#abadb7;}
+     Label{x:89px;width:179px;text:m.sub;horizontal-alignment:right;color:i==8?#93bbeb:i==9?#efaaaa:#f5f5f6;}
+    }
+    Rectangle{x:16px;y:228px;width:268px;height:1px;background:#ffffff10;}
+   }
+   if Data.mains.length>0:Zone{height:47px + 38px*Data.mains.length;
+    H{x:16px;y:9px;height:23px;text:"英雄使用";}
+    for h[i] in Data.mains:Rectangle{x:9px;y:37px+i*38px;height:36px;width:282px;background:hit.has-hover?#ffffff0d:transparent;border-radius:4px;
+      Face{x:7px;width:28px;height:28px;record:h;border-radius:5px;}
+      Label{x:44px;width:126px;text:h.title;color:h.on?#72e6d0:#ebebee;}
+      Small{x:167px;width:54px;text:h.sub;} Label{x:218px;width:56px;horizontal-alignment:right;text:h.end;}
+      hit:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-hero",h.on?0:h.id,"");}}
+    }
+   }
+   if Data.mastery.length>0:Zone{height:47px + 35px*min(8,Data.mastery.length);
+     H{x:16px;y:8px;height:24px;text:"英雄成就";}Cell{x:88px;y:6px;width:65px;muted:true;label:"全部 ›";clicked=>{Data.open(5);}}
+     Small{x:166px;y:8px;width:118px;height:22px;text:"等级           成就点";horizontal-alignment:right;}
+     for h[i] in Data.mastery:Rectangle{visible:i<8;x:9px;y:37px+i*35px;height:33px;width:282px;background:t.has-hover?#ffffff0e:transparent;border-radius:4px;
+       Face{x:7px;width:25px;height:25px;record:h;border-radius:5px;}
+       Label{x:42px;width:110px;text:h.title;color:h.on?#6ce8d1:#ededf0;}
+       Small{x:159px;width:48px;text:h.sub;} Label{x:203px;width:70px;horizontal-alignment:right;text:h.end;}
+       t:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-hero",h.on?0:h.id,"");}}
+     }
+   }
+   if Data.encounters.length>0:Zone{height:48px;H{x:16px;font-size:14px;text:"相遇记录";}Cell{x:177px;width:109px;label:"查看 "+Data.encounters.length+" 场  ›";clicked=>{Data.open(6);}}}
+   if Data.neighbors.length>0:Zone{height:50px + 30px*Data.neighbors.length;
+    H{x:16px;y:9px;height:23px;text:"最近队友 / 对手";}
+    Small{x:159px;y:9px;width:125px;height:23px;horizontal-alignment:right;text:"本页场次与胜负";}
+    for person[i] in Data.neighbors:Rectangle{x:9px;y:37px+i*30px;height:29px;width:282px;background:neighbor-hit.has-hover?#ffffff0d:transparent;border-radius:4px;
+      Face{x:7px;width:20px;height:20px;record:person;border-radius:4px;}
+      Label{x:36px;width:120px;text:person.title;font-size:12px;color:person.side?#ffa9af:#a0caff;}
+      Small{x:157px;width:46px;text:person.sub;} Small{x:196px;width:77px;horizontal-alignment:right;text:person.end;}
+      neighbor-hit:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-tab",0,person.key);}}
+    }
+   }
+  }
+ }
+ changed context=>{rail.content-y=0px;}
+}
+component Choices inherits Rectangle {
+ background:#00000070;
+ private property<int> k:Data.option-type;
+ private property<[Row]> entries:k==0?Data.modes:k==4?Data.champions:Data.j-heroes;
+ TouchArea{clicked=>{Data.open-options=false;}}
+ Zone{width:root.k==3?438px:295px;height:root.k==3?434px:min(root.height - 38px,72px + 37px*(root.k==1?3:root.k==2?Data.page-count:root.entries.length));border-width:1px;border-color:#3e3e42;
+  H{x:19px;y:10px;height:32px;text:["模式 / 队列","每页显示","跳转到指定页","筛选","英雄","打野英雄"][root.k];}
+  Cell{x:parent.width - 44px;y:11px;width:31px;muted:true;label:"×";size:17;clicked=>{Data.open-options=false;}}
+  if root.k==0||root.k>=4:ListView{x:10px;y:50px;width:parent.width - 20px;height:parent.height - 62px;
+    for m in root.entries:Rectangle{height:37px;
+     Rectangle{x:4px;width:parent.width - 8px;height:35px;border-radius:4px;background:m.on?#263e3d:opt.has-hover?#ffffff10:transparent;
+      if root.k>0&&m.id>0:Face{x:8px;width:25px;height:25px;record:m;border-radius:4px;}
+      Label{x:root.k>0&&m.id>0?44px:11px;width:138px;text:m.title;color:m.on?#64e8d2:#eeeeef;}
+      Small{x:parent.width - 75px;width:60px;horizontal-alignment:right;text:m.on?"✓":m.sub;}
+      opt:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act(root.k==0?"q-filter":root.k==4?"q-hero":"q-jungle",m.id,"");Data.open-options=false;}}
+     }
+    }
+  }
+  if root.k==1:Rectangle{for count[i] in [10,20,50]:Cell{x:15px;y:50px+i*37px;width:265px;height:32px;selected:count==Data.page-size;line:true;label:count+" 项";clicked=>{Data.act("q-size",count,"");Data.open-options=false;}}}
+  if root.k==2:Rectangle{for i in Data.page-count:Cell{x:15px;y:50px+i*37px;width:265px;height:32px;selected:i+1==Data.current-page;line:true;label:"第 "+(i+1)+" 页";clicked=>{Data.act("q-page",i,"");Data.open-options=false;}}}
+  if root.k==3:Rectangle{
+    Small{x:20px;y:54px;height:26px;text:"模式 / 队列";}
+    Cell{x:110px;y:54px;width:306px;label:Data.filter+"    ▼";clicked=>{Data.menu(0);}}
+    Small{x:20px;y:99px;height:26px;text:"英雄";}
+    Cell{x:110px;y:99px;width:306px;label:Data.select-hero+"    ▼";clicked=>{Data.menu(4);}}
+    Small{x:20px;y:148px;height:20px;text:"分路";}
+    for pos[i] in ["全部分路","上路","打野","中路","下路","辅助"]:Cell{x:i==0?20px:41px+61px*i;y:176px;width:i==0?77px:56px;selected:pos==Data.select-lane;line:true;label:pos;clicked=>{Data.act("q-lane",i,"");}}
+    for res[i] in ["全部结果","胜利","失败","无效场次"]:Cell{x:20px+i*100px;y:216px;width:95px;selected:i==Data.result;line:true;label:res;clicked=>{Data.act("q-result",i,"");}}
+    for hr[i] in ["全部","3 小时","12 小时","24 小时","3 天","7 天","30 天"]:Cell{x:20px+i*57px;y:260px;width:54px;label:hr;size:11;selected:Data.hours==[0,3,12,24,72,168,720][i];line:true;clicked=>{Data.act("desk-hours",[0,3,12,24,72,168,720][i],"");}}
+    Small{x:20px;y:304px;height:27px;text:"同场玩家";}
+    Cell{x:116px;y:304px;width:298px;label:Data.peer-name+"     ▼";clicked=>{Data.open-options=false;Data.open(7);}}
+    Small{x:20px;y:336px;height:23px;text:"同场筛选只统计已读取的对局名单。";}
+    Btn{x:20px;y:378px;width:108px;quiet:true;title:"清除筛选条件";clicked=>{Data.act("q-reset",0,"");Data.open-options=false;}}
+    Btn{x:272px;y:378px;width:142px;primary:true;title:"查看 "+Data.history.length+" 场战绩";clicked=>{Data.open-options=false;}}
+  }
+ }
+}
+
+component ItemSlot inherits Rectangle{
+ in property<Row> data;
+ width:20px;height:20px;background:#00000035;clip:true;border-radius:3px;
+ if data.pic.width>0:Image{source:data.pic;width:100%;height:100%;image-fit:cover;}
+ if data.id>0 && data.pic.width==0:Small{text:data.id;font-size:8px;horizontal-alignment:center;}
+ TouchArea{enabled:root.data.id>0;changed has-hover=>{if(self.has-hover){Data.equipment=root.data.title;}else if(Data.equipment==root.data.title){Data.equipment="";}}}
+}
+component Equipment inherits Rectangle{
+ in property<[Row]> kit;
+ height:20px;width:152px;
+ for i in 7:ItemSlot{x:i*22px;data:root.kit[i];border-radius:i==6?10px:3px;}
+}
+component HistoryCard inherits Rectangle{
+ in property<Battle> game;
+ private property<Row> r:game.r;
+ private property<color> tint:r.ok?#a0a0a8:r.on?#80bdff:#ffadae;
+ height:116px;border-radius:4px;background:r.ok?#28282a:r.on?(all.has-hover?#1c2b46:#192339):(all.has-hover?#432532:#35212b);
+ border-width:1px;border-color:r.ok?#363638:r.on?#2c3c56:#52303b;
+ animate background{duration:110ms;}
+ all:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-expand",0,root.r.key);}}
+ Face{x:16px;y:12px;width:44px;height:44px;record:r;border-radius:7px;}
+ Rectangle{x:15px;y:11px;width:46px;height:46px;border-width:2px;border-color:root.tint;border-radius:8px;}
+ if r.tier>0:Rectangle{x:41px;y:41px;width:21px;height:15px;border-radius:4px;background:#101014dd;
+  Label{text:r.tier;font-size:10px;font-weight:650;horizontal-alignment:center;}
+ }
+ if r.role>0:PositionIcon{x:66px;y:25px;role:r.role;width:18px;height:18px;}
+ for n in 4:ItemSlot{x:94px+floor(n/2)*28px;y:12px+mod(n,2)*22px;data:root.game.kit[7+n];border-radius:n<2?2px:9px;}
+ Rectangle{x:166px;width:132px;y:12px;height:43px;
+    HorizontalLayout{y:0px;alignment:center;height:23px;spacing:3px;
+     H{text:root.r.offset;font-size:16px;}Small{text:"/";} H{text:root.r.slot;color:#fc9198;font-size:16px;} Small{text:"/";}H{text:root.r.length;font-size:16px;}
+    }
+    Small{y:23px;height:18px;text:root.r.kda;horizontal-alignment:center;color:#ecedf1;}
+ }
+ Rectangle{x:297px;width:105px;y:12px;height:43px;
+   H{height:23px;y:0;text:r.score;font-size:16px;horizontal-alignment:center;}
+   Small{y:23px;height:18px;text:r.hot;horizontal-alignment:center;color:#ecedf1;}
+ }
+ Rectangle{x:401px;width:110px;y:12px;height:43px;
+   H{height:23px;y:0;text:r.rate / 10+" 补刀/分";font-size:13px;horizontal-alignment:center;}
+   Small{y:23px;height:18px;text:r.rank-name;horizontal-alignment:center;color:#cdcfd7;}
+ }
+ Label{x:16px;y:63px;width:48px;height:22px;text:r.wr;color:root.tint;font-weight:700;}
+ Equipment{x:94px;y:64px;kit:game.kit;}
+ HorizontalLayout{x:253px;y:64px;height:20px;width:272px;spacing:4px;alignment:start;
+   for badge in game.tags:Rectangle{width:badge-text.preferred-width+14px;border-radius:11px;background:[#b91c26,#3e38bd,#057793,#527b08,#7257a4][badge.id];
+    badge-text:=Label{text:badge.title;color:#fff;font-size:11px;font-weight:650;horizontal-alignment:center;}
+   }
+ }
+ Small{x:16px;y:88px;height:20px;width:496px;color:#b4bac7;text:r.sub+"   ·   "+r.end+"   ·   "+r.title;}
+ if game.list.length==0:Small{x:534px;width:164px;text:r.side?"暂无参与者":"点击展开对局";horizontal-alignment:center;}
+ for m[i] in game.list:Rectangle{
+   x:532px+floor(i/5)*89px;y:7px+mod(i,5)*20.5px;width:87px;height:20px;
+   Face{x:0px;width:16px;height:16px;border-radius:3px;record:m;}
+   Label{x:20px;width:65px;font-size:12px;text:m.title;font-weight:m.on?700:400;color:member.has-hover?#6ce5d3:m.on?#fff:#d9dbe3;}
+   member:=TouchArea{mouse-cursor:pointer;enabled:!m.on&&m.key!="";clicked=>{Data.act("q-tab",0,m.key);}changed has-hover=>{if(self.has-hover){Data.equipment=m.sub;}else if(Data.equipment==m.sub){Data.equipment="";}}}
+ }
+ Rectangle{x:parent.width - 33px;width:32px;background:arrow.has-hover?#ffffff19:#ffffff0c;border-top-right-radius:4px;border-bottom-right-radius:4px;
+  Image{source:@image-url("akari/ChevronDown24Regular.svg");width:17px;height:17px;colorize:arrow.has-hover?#ffffff:#b4b4be;transform-rotation:root.r.side?180deg:0deg;animate transform-rotation{duration:135ms;}}
+  arrow:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-expand",0,root.r.key);}}
+ }
+}
+component ScoreRow inherits Rectangle{
+ in property<Battle> p;private property<Row> r:p.r;
+ height:48px;background:link.has-hover?#29292c:r.on?#232326:#18181a;
+ Rectangle{y:parent.height - 1px;height:1px;background:#ffffff0a;}
+ Face{x:9px;width:32px;height:32px;record:r;border-radius:17px;}
+ if r.tier>0:Rectangle{x:25px;y:27px;width:18px;height:14px;background:#151519df;border-radius:3px;Small{font-size:10px;text:r.tier;horizontal-alignment:center;}}
+ for i in 2:ItemSlot{x:45px;y:8px+i*17px;width:15px;height:15px;data:root.p.kit[7+i];}
+ Small{x:65px;width:89px;y:24px;height:18px;font-size:11px;text:r.champion;}
+ Label{x:65px;width:89px;y:4px;height:20px;text:r.title;font-weight:r.on?700:500;font-size:12px;color:link.has-hover?#61e4cb:#e7e7eb;}
+ link:=TouchArea{x:0;width:158px;enabled:(Data.page==0||!r.on)&&r.key!="";mouse-cursor:pointer;clicked=>{Data.equipment="";Data.act("q-tab",0,root.r.key);}changed has-hover=>{if(self.has-hover){Data.equipment=root.r.title;}else if(Data.equipment==root.r.title){Data.equipment="";}}}
+ if Data.review-tab==0:Rectangle{
+   Label{x:156px;y:4px;width:117px;height:20px;text:r.sub;font-size:11px;font-weight:600;horizontal-alignment:center;}
+   Small{x:156px;y:24px;width:117px;height:18px;text:r.kda;font-size:11px;horizontal-alignment:center;}
+   for i in 2:ItemSlot{x:290px+i*24px;width:22px;height:22px;data:root.p.kit[9+i];border-radius:11px;}
+   for v[i] in [r.hot,r.score]:Rectangle{x:353px+i*61px;width:53px;height:36px;
+    Label{y:3px;height:18px;font-size:11px;text:v;horizontal-alignment:center;}
+    Rectangle{x:0px;y:24px;height:5px;border-radius:3px;background:#414144;
+     Rectangle{x:0px;width:parent.width*(i==0?r.offset:r.length)/100;background:i==0?#ea805e:#579fcf;border-radius:3px;}
+    }
+   }
+   Label{x:476px;y:4px;width:82px;height:21px;text:r.mid;horizontal-alignment:center;font-size:12px;font-weight:650;}
+   Small{x:476px;y:24px;width:82px;height:16px;text:r.end;horizontal-alignment:center;font-size:11px;}
+   Equipment{x:575px;kit:p.kit;}
+ }
+ if Data.review-tab==1:Rectangle{
+  for t[i] in [r.hot,r.score,r.mid,r.rank-name,r.end,r.wr,r.slot+""]:Label{x:165px+81px*i;width:78px;font-size:12px;text:t;horizontal-alignment:center;}
+ }
+}
+component Numbers inherits Rectangle{
+  private property<int> bar-index:-1;
+  private property<length> bar-y;
+  LineEdit{x:3px;y:1px;width:212px;height:30px;placeholder-text:"筛选统计项";text <=> Data.stat-filter;edited=>{Data.act("redraw",0,"");}}
+  Small{x:230px;y:3px;width:parent.width - 235px;height:26px;horizontal-alignment:right;text:Data.stats-caption;}
+  Rectangle{x:0;y:41px;height:38px;background:#29292e;
+   Small{x:11px;text:"统计项   "+Data.grid.length;}
+   for p[k] in Data.members:Rectangle{x:112px+61px*k;width:60px;background:p.r.side?#fa596317:#58aaff17;
+    Face{record:p.r;width:26px;height:26px;border-radius:5px;}
+    Rectangle{height:2px;y:parent.height - 2px;background:p.r.side?#da7878:#5897d4;}
+    TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-tab",0,p.r.key);}}
+   }
+  }
+  if Data.grid.length==0:Small{text:"没有匹配的统计项";horizontal-alignment:center;}
+  ListView{x:0;y:80px;width:parent.width;height:parent.height - 83px;
+   for m[i] in Data.grid:Rectangle{height:31px;background:h.has-hover?#ffffff0d:mod(i,2)==0?#ffffff05:transparent;
+    Small{x:11px;width:101px;text:m.r.title;font-size:11px;}
+    for v[j] in m.list:Rectangle{x:112px+j*61px;width:60px;
+     Rectangle{x:3px;y:26px;width:54px*v.rate / 100;height:2px;background:j<Data.blue-count?#508bd2:#d36d77;}
+     Small{horizontal-alignment:center;text:v.title;color:v.on?#6de2c5:#e3e3e9;font-weight:v.on?700:450;font-size:11px;}
+    }
+    h:=TouchArea{changed has-hover=>{
+     if(self.has-hover){root.bar-index=i;root.bar-y=self.absolute-position.y - root.absolute-position.y;}
+     else if(root.bar-index==i){root.bar-index=-1;}
+    }}
+   }
+  }
+  if root.bar-index>=0&&root.bar-index<Data.grid.length:Rectangle{x:102px;y:root.bar-y>196px?root.bar-y - 111px:root.bar-y+31px;width:615px;height:110px;border-radius:5px;background:#34343b;
+       for v[k] in Data.grid[root.bar-index].list:Rectangle{x:11px+60px*k;width:55px;
+        Rectangle{y:79px - v.rate*0.5px;height:v.rate*0.5px;width:21px;background:k<Data.blue-count?#72aaf0:#f1888f;border-radius:2px;}
+        Small{y:58px - v.rate*0.5px;height:20px;text:v.title;horizontal-alignment:center;}
+        Small{y:83px;height:20px;text:Data.members[k].r.champion;horizontal-alignment:center;font-size:10px;}
+       }
+  }
+}
+component Curves inherits Rectangle{
+ property<int> cursor:-1;
+ for name[i] in ["差距线图表","属性时间线","按分钟"]:Cell{x:i*104px;y:0px;label:name;selected:i==(Data.chart-list?2:Data.chart-individual?1:0);line:true;width:98px;muted:true;clicked=>{Data.chart-list=i==2;Data.chart-individual=i==1;Data.act("redraw",0,"");}}
+ if !Data.chart-list:Rectangle{x:0px;y:35px;height:parent.height - 35px;
+   for metric[k] in ["金币","经验","补刀","英雄伤害","承受伤害"]:Cell{x:k*81px;y:0px;width:76px;height:25px;label:metric;selected:Data.chart-metric==k;clicked=>{Data.chart-metric=k;Data.act("redraw",0,"");}}
+   Small{x:419px;y:0;height:25px;width:300px;text:Data.chart-individual?"选择头像查看玩家成长曲线":"蓝队减红队    ·    正值为蓝方领先";horizontal-alignment:right;}
+   if Data.chart-individual:Rectangle{x:0px;y:32px;height:30px;
+    for p[i] in Data.members:Rectangle{x:i*36px;width:30px;height:30px;
+     Face{record:p.r;width:26px;height:26px;}
+     Rectangle{border-color:Data.selected-pid==p.r.id?#78e6ce:transparent;border-width:2px;border-radius:5px;}
+     TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-person",p.r.id,"");}}
+    }
+   }
+   if Data.curve.length>0:plot:=Rectangle{x:58px;y:Data.chart-individual?76px:46px;width:648px;height:170px;
+     for k in 5:Rectangle{y:4px+k*40.5px;height:1px;background:#ffffff12;}
+     Rectangle{height:1px;y:Data.chart-zero*1px;background:#a2adb6;}
+     Small{x:-56px;y:-6px;width:49px;height:20px;text:Data.chart-high;horizontal-alignment:right;}
+     Small{x:-56px;y:156px;width:49px;height:20px;text:Data.chart-low;horizontal-alignment:right;}
+     if Data.chart-zero>22&&Data.chart-zero<147:Small{x:-49px;y:Data.chart-zero*1px - 10px;height:20px;width:42px;text:"0";horizontal-alignment:right;}
+     for pt[i] in Data.curve:Rectangle{x:0;y:0;
+       Path{x:0;y:0;width:648px;height:170px;viewbox-width:648;viewbox-height:170;stroke-width:2px;stroke:Data.chart-individual?#5cdec6:pt.on?#7db6ff:#f7888c;
+        MoveTo{x:pt.offset;y:pt.rate;}LineTo{x:pt.slot;y:pt.length;}
+       }
+       Rectangle{x:pt.slot*1px - 2px;y:pt.length*1px - 2px;width:4px;height:4px;border-radius:2px;background:Data.chart-individual?#65eec9:pt.on?#7db6ff:#f7888c;}
+       if mod(i, max(1,ceil(Data.curve.length / 7)))==0:Small{x:pt.slot*1px - 21px;y:175px;height:20px;width:42px;text:pt.title;horizontal-alignment:center;font-size:11px;}
+     }
+     if hover.has-hover&&root.cursor>=0&&root.cursor<Data.curve.length:Rectangle{
+       private property<Row> v:Data.curve[root.cursor];
+       Rectangle{x:v.slot*1px;width:1px;background:#ffffff65;}
+       Rectangle{x:clamp(v.slot*1px - 70px,0px,503px);y:clamp(v.length*1px - 41px,0px,130px);width:143px;height:30px;background:#404049;border-radius:5px;
+       Label{text:v.title+"      "+v.sub;horizontal-alignment:center;}}
+     }
+     hover:=TouchArea{moved=>{root.cursor=clamp(round((self.mouse-x / self.width)*Data.curve.length) - 1,0,Data.curve.length - 1);}}
+   }
+   if Data.curve.length==0&&Data.events.length>0:Small{text:"客户端未提供这项逐分钟数据";horizontal-alignment:center;}
+ }
+}
+component ReviewPane inherits Rectangle{
+ background:#171719;border-radius:4px;border-width:1px;border-color:#35363a;
+ Rectangle{x:9px;y:9px;width:parent.width - 18px;height:32px;background:#2c2c2f;border-radius:4px;
+   for tab[i] in Data.review-options:Cell{x:4px+i*((parent.width - 8px)/max(1,Data.review-options.length));width:(parent.width - 8px)/max(1,Data.review-options.length) - 2px;height:25px;label:tab.title;muted:true;selected:tab.on;clicked=>{Data.act("q-section",tab.id,"");}}
+ }
+ if Data.review-tab==1&&Data.members.length>0:Numbers{x:9px;y:49px;width:parent.width - 18px;height:parent.height - 55px;}
+ if Data.review-tab==4&&Data.members.length>0:Curves{x:9px;y:49px;width:parent.width - 18px;height:parent.height - 55px;}
+ if Data.review-tab==0&&Data.members.length>0:ScrollView{x:9px;y:49px;width:parent.width - 18px;height:parent.height - 58px;content-width:self.width;content-height:76px+48px*Data.members.length;
+   changed content-y=>{if(Data.page==0){Data.review-scroll=self.content-y / 1px;}}
+   for label[i] in [Data.blue-label,Data.red-label]:Rectangle{
+     x:0px;y:i==0?0px:42px + 48px*Data.blue-count;height:34px;background:i==0?#262a2f:#302525;border-radius:4px;
+     Label{x:10px;text:Data.review-tab==0?label:i==0?"蓝队":"红队";color:i==0?#acd4ff:#ffb4b4;font-weight:600;font-size:12px;}
+     property<string> ban-text:i==0?Data.blue-bans:Data.red-bans;
+     property<string> goals:i==0?Data.blue-goals:Data.red-goals;
+     if goals!=""||ban-text!="":Rectangle{x:318px;width:407px;
+      Small{width:parent.width - 5px;text:ban-hit.has-hover||goals==""?ban-text:goals+(ban-text!=""?"     ·  禁用 ›":"");horizontal-alignment:right;color:ban-hit.has-hover?#6de7d7:#c2c4ce;}
+      ban-hit:=TouchArea{enabled:ban-text!="";mouse-cursor:help;}
+     }
+     if goals==""&&ban-text=="":Rectangle{for caption[i-col] in ["伤害","承伤","经济","装备"]:Small{x:[352px,413px,488px,581px][i-col];width:55px;horizontal-alignment:center;text:caption;color:i-col==0?#efa88f:i-col==1?#8ec3ea:#bdbec7;}}
+     }
+   for p[i] in Data.members:ScoreRow{y:34px+48px*i+(i>=Data.blue-count?42px:0px);p:p;}
+ }
+ if Data.review-tab==5:ListView{x:10px;y:48px;width:parent.width - 20px;height:parent.height - 60px;
+   for data in Data.members:Rectangle{height:109px;
+    Zone{x:0px;y:3px;height:101px;width:parent.width - 8px;background:data.r.on?#263737:#222225;
+      Face{x:12px;y:9px;width:28px;height:28px;record:data.r;border-radius:16px;}
+      Label{x:50px;y:10px;width:285px;height:24px;text:data.r.title;font-weight:600;color:data.r.side?#ffb1b0:#9acaff;}
+      for i in 2:Rectangle{x:12px;y:41px+28px*i;width:parent.width - 24px;height:26px;
+       ItemSlot{x:0px;width:22px;height:22px;data:data.kit[11+i];border-radius:12px;}
+       Small{x:28px;width:95px;text:data.kit[11+i].title;}
+       for ix in (i==0?4:2):Rectangle{x:126px+139px*ix;width:137px;
+         ItemSlot{x:0px;width:24px;height:24px;data:data.kit[13+i*4+ix];border-radius:12px;}
+         Label{x:30px;font-size:12px;width:104px;text:data.kit[13+i*4+ix].title;}
+       }
+      }
+    }
+   }
+ }
+ if Data.review-tab==3:Rectangle{x:19px;y:50px;height:36px;
+    Small{x:0px;width:95px;text:"选择英雄";}
+    for p[i] in Data.members:Rectangle{x:86px + 39px*i;width:34px;height:34px;opacity:p.r.id==Data.selected-pid||t.has-hover?1:0.54;
+     Face{width:29px;height:29px;record:p.r;border-radius:6px;}
+     if p.r.id==Data.selected-pid:Rectangle{border-radius:7px;border-color:#61e9cf;border-width:2px;}
+     t:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("q-person",p.r.id,"");}}
+    }
+ }
+ if Data.review-tab==4&&Data.chart-list:Rectangle{x:27px;y:81px;height:31px;
+    Small{x:0px;text:"对局时间";}Small{x:145px;text:"蓝队金币 / 经验";color:#92c6ff;}Small{x:326px;text:"蓝方经济差";}Small{x:493px;text:"红队金币 / 经验";color:#ffabab;}
+ }
+ if Data.review-tab>=2&&Data.review-tab<=4&&(Data.review-tab!=4||Data.chart-list)&&Data.events.length>0:ListView{x:12px;y:Data.review-tab==2?50px:Data.review-tab==4?116px:90px;width:parent.width - 24px;height:parent.height - self.y - 10px;
+  for row[i] in Data.events:Rectangle{height:39px;background:row.on?#25413b:mod(i,2)==0?#ffffff06:transparent;
+    Small{x:15px;width:57px;text:row.title;}
+    if Data.review-tab<4:Rectangle{
+      Image{x:108px;width:25px;height:25px;source:row.pic;}
+      Label{x:142px;width:168px;text:row.sub;color:row.side?#ffacb3:#a3ccff;}
+      Small{x:300px;width:144px;text:row.mid;horizontal-alignment:center;}
+      Image{x:459px;width:25px;height:25px;source:row.alt;}
+      Label{x:494px;width:row.ok?130px:209px;text:row.end;}
+      if row.ok:Cell{x:622px;width:84px;label:row.jg?"位置 / 伤害":"查看详情";clicked=>{root.event=i;}}
+      if row.on&&Data.review-tab==3:Small{x:566px;text:"技能加点";color:#6ee7d1;}
+    }
+    if Data.review-tab==4:Rectangle{
+     Label{x:119px;width:181px;text:row.sub;horizontal-alignment:center;}
+     Label{x:302px;width:150px;text:row.mid;horizontal-alignment:center;color:row.side?#ffabad:#9ed3ff;}
+     Label{x:465px;width:181px;text:row.end;horizontal-alignment:center;}
+     Rectangle{x:314px;y:31px;width:128px;height:3px;background:#c87378;
+       Rectangle{x:0px;width:parent.width*row.rate/100;background:#5c9dd5;}
+     }
+    }
+  }
+ }
+ in-out property<int> event <=> Data.event-idx;
+ changed visible=>{self.event=-1;}
+ if Data.review-tab==2&&root.event>=0&&root.event<Data.events.length:event-card:=Rectangle{background:#0007;
+   private property<Row> entry:Data.events[root.event];TouchArea{clicked=>{root.event=-1;}}
+   Card{width:462px;height:195px;background:#303034;border-width:1px;border-color:#4e5057;TouchArea{}
+    if event-card.entry.jg:Rectangle{x:15px;y:15px;width:165px;height:165px;
+      Image{source:@image-url("akari/map11.png");width:165px;height:165px;}
+      Rectangle{x:clamp(event-card.entry.slot/15000,0,1)*165px - 6px;y:(1-clamp(event-card.entry.length/15000,0,1))*165px - 6px;width:12px;height:12px;background:#fd866e;border-width:2px;border-color:#fff;border-radius:6px;}
+    }
+    H{x:event-card.entry.jg?199px:18px;y:23px;height:26px;text:event-card.entry.title+"    "+event-card.entry.mid;}
+    Label{x:event-card.entry.jg?199px:18px;y:60px;height:24px;text:event-card.entry.sub+"    →    "+event-card.entry.end;}
+    Small{x:event-card.entry.jg?199px:18px;y:95px;height:55px;text:event-card.entry.hot==""?"坐标    "+event-card.entry.slot+" , "+event-card.entry.length:"受害者承伤\n"+event-card.entry.hot;}
+    Cell{x:383px;y:151px;label:"关闭";clicked=>{root.event=-1;}}
+   }
+ }
+ if Data.review-status!="":VerticalLayout{alignment:center;spacing:14px;
+   Small{height:23px;horizontal-alignment:center;text:Data.review-status;}
+   HorizontalLayout{height:30px;alignment:center;Cell{label:"重新读取";clicked=>{Data.act("q-retry",0,"");}}}
+ }
+}
+
+component Scouting inherits Rectangle{
+ height:Data.tips.length>0?596px+Data.tips.length*80px:277px;
+ Zone{y:0px;height:89px;
+  H{x:17px;y:10px;height:27px;text:"打野深度分析";font-size:16px;}
+  Small{x:135px;y:12px;height:24px;text:Data.j-status;}
+  Cell{x:parent.width - 212px;y:11px;width:99px;label:Data.deep-label;enabled:Data.can-deep;clicked=>{Data.act("details",0,"");}}
+  Cell{x:parent.width - 105px;y:11px;width:88px;label:"‹ 返回战绩";clicked=>{Data.act("q-panel",0,"");}}
+  Cell{x:16px;y:48px;width:139px;label:Data.j-hero+"   ▼";clicked=>{Data.menu(5);}}
+  for side[i] in ["全部阵营","蓝方","红方"]:Cell{x:169px+73px*i;y:48px;width:70px;label:side;selected:i==Data.map-side;line:true;clicked=>{Data.act("q-side",i,"");}}
+  Small{x:399px;y:49px;width:332px;height:24px;horizontal-alignment:right;text:"仅根据历史对局估算，不代表实时位置";}
+ }
+ if Data.tips.length==0:Zone{y:97px;height:162px;Small{text:Data.j-news;horizontal-alignment:center;}}
+ if Data.tips.length>0:Rectangle{x:0px;y:97px;height:parent.height - 97px;
+  Zone{x:0px;y:0px;height:96px;
+   Rectangle{x:0px;width:3px;background:#68e2cc;border-radius:2px;}
+   Small{x:18px;y:12px;height:23px;color:#75e2cf;text:"线上首次参杀";}
+   H{x:115px;y:10px;height:26px;font-size:16px;text:Data.tips[0].sub;}
+   Label{x:18px;y:38px;height:24px;width:parent.width - 34px;text:Data.tips[0].mid;}
+   Small{x:18px;y:64px;height:22px;text:"仅统计 1:30–14:00 在线上参与的击杀。区间取中间 50% 的场次，建议眼位提前 30 秒。";font-size:11px;}
+  }
+  Zone{y:104px;height:299px;
+    H{x:16px;y:12px;height:26px;text:"活动与参杀分布";font-size:14px;}
+    for span[i] in ["全部","1–4 分","5–8 分","9–14 分"]:Cell{x:parent.width - 299px+71px*i;y:11px;height:25px;width:68px;label:span;selected:Data.period==i;line:true;clicked=>{Data.act("q-period",i,"");}}
+    Rectangle{x:16px;y:49px;width:211px;height:211px;border-radius:5px;clip:true;
+      Image{source:@image-url("akari/map11.png");width:100%;height:100%;image-fit:cover;}
+      for pt in Data.points:Rectangle{x:pt.u*parent.width - self.width/2;y:pt.v*parent.height - self.height/2;width:pt.kill?7px:3px;height:self.width;border-radius:4px;background:pt.kill?#ffb849ee:#62e7cbab;}
+    }
+    Small{x:21px;y:266px;height:20px;color:#75e1ca;text:"●  分钟位置";}
+    Small{x:121px;y:266px;height:20px;color:#f9b85e;text:"●  击杀参与";}
+    Rectangle{x:248px;y:48px;width:parent.width - 262px;
+     for h[i] in ["分路","有参杀场次","位置占比","该时段首次参杀"]:Small{x:[0px,94px,237px,345px][i];height:22px;y:0px;text:h;}
+     for v[i] in Data.lanes:Rectangle{y:27px+38px*i;height:35px;
+      Label{x:0px;width:50px;text:v.title;color:v.on?#ffce87:#f4f4f6;font-weight:600;}
+      Rectangle{x:58px;width:66px;height:5px;background:#424246;border-radius:3px;
+        Rectangle{x:0px;width:parent.width*v.rate/100;background:v.on?#f5b663:#60d8c2;border-radius:3px;}
+      }
+      Label{x:134px;width:96px;text:v.sub;}
+      Label{x:240px;width:98px;text:v.end;}
+      Label{x:347px;width:115px;text:v.mid;}
+     }
+     Rectangle{y:146px;height:1px;background:#ffffff0f;}
+     for opening[i] in [Data.first-camp,Data.second-camp]:Rectangle{y:157px+30px*i;height:26px;
+       Small{x:0px;width:65px;text:i==0?"蓝方开野":"红方开野";color:i==0?#8ebdfa:#f4a4ad;}
+       Label{x:76px;width:parent.width - 80px;font-size:12px;text:opening;}
+     }
+     Small{x:0px;y:218px;height:21px;font-size:11px;text:"开野按 1 分钟位置推测。时段筛选只影响地图和分路统计。";}
+    }
+  }
+  Zone{y:411px;height:91px+(Data.tips.length - 1)*80px;
+   H{x:16px;y:9px;height:27px;text:"节奏提示";font-size:14px;}
+   Small{x:110px;y:10px;height:25px;text:Data.j-objects;}
+   Small{x:parent.width - 305px;y:10px;height:25px;width:288px;horizontal-alignment:right;text:Data.j-early;}
+   for hint[i] in Data.tips:Rectangle{visible:i>0;x:16px;y:43px+(i - 1)*80px;width:parent.width - 32px;height:78px;
+     Rectangle{height:1px;y:0;background:#ffffff0e;}
+     Label{x:0px;y:12px;width:79px;height:22px;text:hint.title;color:#73e0cd;font-weight:600;}
+     Label{x:89px;y:12px;width:parent.width - 94px;height:22px;text:hint.sub;font-weight:600;}
+     Small{x:89px;y:39px;height:23px;width:parent.width - 94px;text:hint.mid;color:#c0c0c8;}
+   }
+   Small{x:16px;y:parent.height - 34px;height:22px;text:"资源时间按其队伍首次拿到的时间计算。没有记录的场次不参与时间估算。";font-size:11px;}
+  }
+ }
+}
+component Lookup inherits Rectangle {
+ private property<bool> narrow:self.width<1088px;
+ private property<length> pane:min(self.width - 18px,narrow?752px:1064px);
+ private property<length> left:(self.width - pane)/2;
+ private property<length> list-y:narrow?206px:176px;
+ private property<length> detail-size:Data.expanded-id==""?0px:Data.members.length==0?233px:Data.review-tab==4?379px:Data.review-tab>=2?480px:142px+48px*Data.members.length;
+
+ private property<string> context:Data.query-key;
+ private property<length> offset:body.content-y;
+ changed context=>{body.content-y=0px;}
+ body:=ScrollView{content-width:self.width;content-height:max(self.height,root.list-y+ (Data.view-mode==1?(Data.tips.length>0?606px+Data.tips.length*80px:288px):120px*Data.matches.length+root.detail-size+16px));
+   changed content-y=>{Data.list-position=self.content-y / 1px;}
+   ProfileHeader{x:root.left;y:root.narrow?21px:40px;width:root.pane;narrow:root.narrow;}
+   if !root.narrow:SidePanel{x:root.left;y:max(176px,10px - root.offset);width:300px;height:root.height - max(176px+root.offset,10px) - 5px;}
+   if root.narrow:Zone{x:root.left;y:max(142px,4px - root.offset);width:root.pane;height:52px;z:5;
+      Cell{x:12px;width:143px;label:Data.filter+"   ▼";clicked=>{Data.menu(0);}}
+      PageButtons{x:168px;width:268px;}
+      Cell{x:451px;width:95px;label:"总览";clicked=>{Data.open-stats=true;}}
+      Cell{x:554px;width:99px;label:Data.view-mode==0?"打野分析":"返回战绩";clicked=>{Data.act("q-panel",1 - Data.view-mode,"");}}
+      if Data.filters:Cell{x:659px;width:79px;label:"清除筛选";clicked=>{Data.act("q-reset",0,"");}}
+   }
+   Rectangle{x:root.left+(root.narrow?0px:312px);y:root.list-y;width:root.pane - (root.narrow?0px:312px);height:parent.height - root.list-y;
+     if Data.view-mode==1:Scouting{y:0px;}
+     if Data.view-mode==0&&Data.empty!="":Zone{y:0px;height:204px;
+       Small{y:65px;height:34px;width:parent.width - 45px;text:Data.empty;horizontal-alignment:center;}
+       if Data.filters:Cell{y:110px;label:"清除筛选条件";clicked=>{Data.act("q-reset",0,"");}}
+     }
+     if Data.view-mode==0:Rectangle{x:0px;y:0px;
+       for card[i] in Data.matches:Rectangle{x:0px;y:i*120px+(i>Data.expand-index?root.detail-size:0px);height:120px+(card.r.side?root.detail-size:0px);
+        private property<length> top:self.y+root.list-y+root.offset;
+        if Data.matches.length<=10 || (top> -330px && top<root.height + 220px):HistoryCard{y:0px;game:card;}
+        if card.r.side:ReviewPane{y:120px;height:root.detail-size - 4px;}
+       }
+     }
+   }
+ }
+ if offset< -220px:Rectangle{x:parent.width - 61px;y:parent.height - 61px;width:40px;height:40px;border-radius:21px;background:top-hit.has-hover?#55555b:#39393f;
+    Label{text:"↑";font-size:20px;horizontal-alignment:center;}
+    top-hit:=TouchArea{mouse-cursor:pointer;clicked=>{body.content-y=0px;}}
+ }
+ if Data.open-stats:Rectangle{background:#00000088;
+   TouchArea{clicked=>{Data.open-stats=false;}}
+   Rectangle{x:0px;width:318px;background:#141416;
+     SidePanel{x:9px;y:8px;width:300px;height:parent.height - 12px;}
+   }
+ }
+ if Data.open-options:Choices{}
+ if Data.equipment!="":Zone{height:30px;width:min(365px,tip.preferred-width + 30px);y:parent.height - 48px;border-width:1px;border-color:#4c4c51;
+   tip:=Small{horizontal-alignment:center;text:Data.equipment;color:#f2f2f6;}
+ }
+}
+
+component Tools inherits Rectangle{
+ if Data.page==4:ScrollView{
+  VerticalLayout{padding:23px;spacing:13px;alignment:start;
+   HorizontalLayout{height:34px;H{text:Data.config-tab==1?"选人推荐与备战席":Data.config-tab==2?"快捷键":"自动接受对局";horizontal-stretch:1;}
+    Btn{title:"保存到程序目录";clicked=>{Data.act("save",0,"");}}
+   }
+   if Data.config-tab==0:Card{height:137px;
+    Setting{x:20px;width:parent.width - 40px;y:7px;title:"启用自动接受";key:"auto";on:Data.accept;}
+    Label{x:20px;y:65px;height:24px;text:"接受延迟（秒）";}
+    Small{x:20px;y:92px;height:22px;text:"0 至 10 秒。倒计时期间可取消本次自动接受。";}
+    DelayControl{x:parent.width - 161px;y:74px;width:139px;current:Data.delay;lower:0;upper:10;step:1;action:"desk-delay";immediate:true;}
+   }
+   if Data.config-tab==0:H{height:29px;text:"实时对局";}
+   if Data.config-tab==0:Card{height:113px;
+    Setting{x:20px;width:parent.width - 40px;y:5px;title:"组队阶段也查询可见玩家";key:"lobby";on:Data.lobby;}
+    Setting{x:20px;width:parent.width - 40px;y:55px;title:"选人时切换到实时对局";key:"route";on:Data.route;}
+   }
+   if Data.config-tab==1:Card{height:332px;
+    Rectangle{x:14px;y:17px;width:190px;
+      Small{y:0px;height:22px;text:"生效模式";}
+      for name[i] in ["公共备战席","选人推荐"]:Cell{x:0px;y:34px+36px*i;width:175px;height:31px;label:name;muted:true;selected:Data.recommend-tab==i;clicked=>{Data.recommend-tab=i;}}
+      Small{x:9px;y:115px;height:92px;width:170px;text:"海克斯大乱斗、极地大乱斗\n和开放公共池的其他模式\n\n开局仍由你自己选英雄。";}
+    }
+    Rectangle{x:207px;y:18px;height:296px;width:1px;background:#ffffff12;}
+    Rectangle{x:225px;y:12px;width:parent.width - 248px;
+     Setting{y:0px;title:"选人时打开推荐与备战席";key:"popup";on:Data.popup;}
+     if Data.recommend-tab==0:Rectangle{
+      Setting{y:50px;title:"按收藏顺序自动抢备战席英雄";key:"list";list-mode:true;on:Data.list-on;}
+      Label{x:0px;y:111px;height:24px;text:"目标英雄     "+Data.queue.length;}
+      Small{x:0px;y:141px;height:26px;width:parent.width - 112px;text:Data.queue.length==0?"越靠前优先级越高。手动目标优先。":Data.wishes;}
+      Btn{x:parent.width - 102px;y:118px;width:100px;title:"编辑名单";clicked=>{Data.open(3);}}
+      Setting{y:175px;title:"继续抢更高优先级的英雄";key:"upgrade";extra:true;on:Data.upgrade;}
+      Setting{y:224px;title:"按下英雄卡片直接指定目标";key:"quick";extra:true;on:Data.quick;}
+      Small{x:0px;y:277px;height:24px;text:Data.quick?"点击卡片右侧「攻略」查看资料。":"默认点击卡片看攻略，按下「抢 / 等」才会指定目标。";}
+     }
+     if Data.recommend-tab==1:Rectangle{
+      Setting{y:50px;title:"联网查询英雄推荐";key:"online";on:Data.prefs[5].on;}
+      Text{x:0;y:118px;wrap:word-wrap;font-size:13px;color:#bfc0c5;text:"根据当前模式查看 OP.GG 和腾讯游戏提供的出装、符文、技能、加点、克制关系与强化。推荐加载失败时仍可操作公共池。";}
+     }
+    }
+   }
+   if Data.config-tab==1:HorizontalLayout{height:34px;alignment:start;Btn{title:"打开选人助手";clicked=>{Data.act("select",1,"");}}}
+   if Data.config-tab==2:Card{height:264px;
+    Setting{x:20px;y:6px;width:parent.width - 40px;title:"启用全局快捷键";key:"hotkeys";on:Data.shortcuts;}
+    for key[i] in ["主窗口","选人助手","发送当前预览","取消发送"]:Rectangle{x:20px;y:60px+i*49px;height:43px;width:parent.width - 40px;
+      Label{text:key;}Cell{x:parent.width - 121px;width:120px;label:"Ctrl  +  "+["F6","F7","F9","F10"][i];enabled:false;}
+    }
+   }
+   Small{height:26px;text:"当前修改立即生效。需要下次保留时，请点击「保存到程序目录」。";}
+  }
+ }
+ if Data.page==3:ScrollView{
+  VerticalLayout{padding:22px;spacing:13px;alignment:start;
+   HorizontalLayout{height:34px;H{text:"奖励领取";horizontal-stretch:1;}Small{text:!Data.connected?"请先登录英雄联盟客户端":Data.busy?"处理中…":"领取操作无法撤回";}Btn{title:"全部刷新";enabled:Data.connected&&!Data.busy;clicked=>{Data.act("gifts",0,"");}}}
+   for panel in Data.reward-panels:Card{height:111px+max(1,panel.list.length)*39px;
+     H{x:17px;y:10px;height:32px;text:panel.r.title;}
+     Small{x:17px;y:44px;height:21px;color:#b6b6be;text:panel.r.sub;}
+     HorizontalLayout{x:parent.width - 335px;y:11px;width:319px;height:31px;spacing:8px;alignment:end;
+       Btn{height:30px;title:"刷新";enabled:Data.connected&&!Data.busy;clicked=>{Data.act("reward-refresh",panel.r.id,"");}}
+       Btn{height:30px;title:panel.r.on?"再次确认领取":"领取 ("+panel.r.slot+")";primary:true;enabled:Data.connected&&panel.r.slot>0&&!Data.busy;clicked=>{Data.act("claim",panel.r.id,"");}}
+       Btn{height:30px;title:"取消";enabled:panel.r.on||Data.busy;clicked=>{Data.act("stop",0,"");}}
+     }
+     if panel.list.length==0:Small{y:77px;height:44px;horizontal-alignment:center;text:Data.busy?"正在读取…":Data.connected?"暂无可领取项目":"未连接客户端";}
+     for reward[i] in panel.list:Rectangle{x:14px;y:77px+i*39px;width:parent.width - 28px;height:37px;background:reward.on?#20403b:rt.has-hover?#35353a:#202023;border-radius:4px;
+       Rectangle{x:reward.side?42px:14px;width:15px;height:15px;border-radius:3px;border-width:1px;background:reward.on?#6be0c5:transparent;border-color:reward.on?#6be0c5:#808189;
+         Label{horizontal-alignment:center;font-weight:700;color:#173932;text:reward.on?"✓":"";}
+       }
+       Label{x:reward.side?68px:40px;width:parent.width - 250px;text:reward.title;color:reward.on?#81e5cf:#e2e2e8;}
+       Small{x:parent.width - 186px;width:169px;text:reward.sub;horizontal-alignment:right;}
+       rt:=TouchArea{enabled:!Data.busy;mouse-cursor:pointer;clicked=>{Data.act("reward",reward.id,reward.key);}}
+     }
+     if panel.r.on:Small{x:17px;y:parent.height - 31px;height:26px;color:#ffbe68;text:"请核对本组所选内容，再次确认后将提交领取。";}
+   }
+   Text{text:Data.gift-log;color:#adcbda;wrap:word-wrap;font-size:14px;}
+  }
+ }
+ if Data.page==2:ScrollView{
+  VerticalLayout{padding:22px;spacing:13px;alignment:start;
+   H{height:25px;text:"预设发送";}
+   Card{height:Data.preset==3?474px:Data.preset==0?514px:475px;
+     Rectangle{x:17px;y:47px;width:parent.width - 34px;height:1px;background:#ffffff19;}
+     for name[i] in ["表现评分","打野偏好","组队状况","固定文案"]:Cell{x:15px+i*96px;y:8px;width:90px;height:36px;label:name;muted:true;line:true;selected:Data.preset==i;clicked=>{Data.act("preset",i,"");}}
+     Rectangle{x:21px+96px*Data.preset;y:46px;width:78px;height:2px;background:#63ebc9;animate x{duration:120ms;}}
+     if Data.preset!=3:Rectangle{x:19px;y:62px;width:parent.width - 38px;height:231px;
+       Label{x:0px;y:1px;height:27px;text:"发送目标";}
+       for name[i] in ["双方","我方","对方"]:Cell{x:92px+i*60px;y:1px;label:name;width:56px;selected:Data.side==i;line:true;clicked=>{Data.act("side",i,"");}}
+       Small{x:290px;y:1px;height:28px;text:"不勾选时包含范围内的全部可见玩家";}
+       if Data.players.length==0:Small{y:38px;height:72px;horizontal-alignment:center;text:"进入房间或对局后可选玩家";}
+       Rectangle{x:0px;y:38px;height:81px;
+        for r[i] in Data.players:Rectangle{x:mod(i,5)*parent.width/5;y:floor(i/5)*41px;width:parent.width/5 - 6px;height:36px;background:r.on?#1f423d:person.has-hover?#38383e:#1d1d20;border-radius:4px;border-width:1px;border-color:r.on?#349f88:#ffffff0f;
+          Face{x:7px;width:24px;height:24px;record:r;}
+          Label{x:38px;width:parent.width - 51px;text:r.title;color:r.on?#79ebcd:r.side?#eeb0b1:#bedbff;font-size:12px;}
+          person:=TouchArea{enabled:Data.side==0||(Data.side==2)==r.side;mouse-cursor:pointer;clicked=>{Data.act("choose",0,r.key);}}
+          opacity:person.enabled?1:0.38;
+        }
+       }
+       Rectangle{y:128px;height:1px;background:#ffffff14;}
+       Small{x:0px;y:140px;height:28px;text:"称呼方式";}
+       for t[i] in ["英雄名","游戏名","游戏名与英雄"]:Cell{x:90px+i*100px;y:140px;width:96px;label:t;selected:i==Data.address;line:true;clicked=>{Data.act("desk-name",i,"");}}
+       if Data.preset<2:Cell{x:parent.width - 159px;y:140px;width:155px;label:Data.hero-only?"✓ 仅统计当前英雄":"仅统计当前英雄";selected:Data.hero-only;line:true;clicked=>{Data.act("desk-only",0,"");}}
+       if Data.preset==0:Rectangle{x:0;y:181px;height:32px;
+        Small{x:0px;text:"展示内容";}
+        for t[i] in ["胜率","KDA","评分","参团率","常玩英雄","段位"]:Cell{x:90px+i*93px;width:89px;label:t;line:true;selected:mod(floor(Data.fields/[1,2,4,8,16,32][i]),2)==1;clicked=>{Data.act("desk-field",i,"");}}
+       }
+     }
+     if Data.preset==3:Rectangle{x:18px;y:62px;width:parent.width - 36px;height:167px;
+      Zone{x:0px;y:0px;width:199px;height:165px;
+       ListView{x:5px;y:6px;width:189px;height:153px;for p[i] in Data.snippets:Rectangle{height:35px;Cell{x:1px;y:0px;height:33px;width:180px;selected:p.on;line:true;label:p.title+(p.id>0?"  ·  "+p.id:"");clicked=>{Data.act("desk-template",i,"switch");}}}}
+      }
+      LineEdit{x:213px;y:0px;width:190px;height:31px;text:Data.snippets[Data.snippet].title;edited=>{Data.act("desk-template",0,"name:"+self.text);}}
+      Cell{x:412px;y:0px;label:"新增";enabled:Data.snippets.length<9;clicked=>{Data.act("desk-template",0,"new");}}
+      Cell{x:466px;y:0px;label:"↑";enabled:Data.snippet>0;clicked=>{Data.act("desk-template",Data.snippet - 1,"move");}}
+      Cell{x:503px;y:0px;label:"↓";enabled:Data.snippet+1<Data.snippets.length;clicked=>{Data.act("desk-template",Data.snippet+1,"move");}}
+      Cell{x:540px;y:0px;label:"删除";clicked=>{Data.act("desk-template",0,"delete");}}
+      Cell{x:600px;y:0px;width:119px;label:"保存文案到本机";clicked=>{Data.act("desk-template",0,"save");}}
+      TextEdit{x:213px;y:38px;width:parent.width - 220px;height:100px;text <=> Data.custom;edited=>{Data.act("text",0,self.text);}}
+      Small{x:215px;y:141px;height:22px;text:"每行发送一条。文案默认只保留本次，网吧建议不要保存。";}
+     }
+     Rectangle{x:18px;y:parent.height - 233px;width:parent.width - 36px;height:216px;
+       Label{x:0px;y:0px;height:28px;text:"快捷键";}
+       for key[i] in ["无","1","2","3","4","5","6","7","8","9"]:Cell{x:90px+35px*i;y:0px;width:31px;height:26px;label:key;selected:i==Data.shortcut;line:true;clicked=>{Data.act("desk-bind",i,"");}}
+       Small{x:450px;y:0px;height:26px;text:!Data.shortcuts?"全局快捷键未启用":"Ctrl + Alt + 数字，绑定仅本次生效";}
+       H{x:0px;y:37px;height:22px;font-size:13px;text:"消息预览";}
+       Zone{x:0px;y:66px;height:104px;
+         ScrollView{x:11px;y:7px;width:parent.width - 20px;height:90px;
+           VerticalLayout{alignment:start;Text{text:Data.preview;color:#cedbe6;wrap:word-wrap;font-size:13px;}}
+         }
+       }
+       Small{x:0px;y:181px;height:34px;width:440px;text:"局内先关闭聊天输入框，切回游戏前台后使用快捷键。";}
+       Btn{x:parent.width - 216px;y:181px;width:99px;title:"取消发送";enabled:Data.sending;clicked=>{Data.act("cancel",0,"");}}
+       Btn{x:parent.width - 110px;y:181px;width:110px;title:Data.sending?"发送中…":"发送到聊天";primary:true;enabled:Data.connected&&!Data.sending&&Data.preview!="暂时没有可发送的内容";clicked=>{Data.act("send",0,"");}}
+     }
+   }
+   H{height:22px;text:"发送设置";}
+   Card{height:69px;Label{x:19px;y:9px;height:25px;text:"发送间隔（毫秒）";}
+    Small{x:19px;y:34px;height:23px;text:"可输入 500 至 2000。按回车确认，Ctrl + F10 停止后续发送。";}
+    DelayControl{x:parent.width - 190px;width:171px;current:Data.send-delay;lower:500;upper:2000;step:50;action:"desk-interval";}
+   }
+  }
+ }
+ if Data.page==5:VerticalLayout{padding:24px;spacing:15px;
+   H{text:"Akari Native   0.3.1";height:32px;font-size:23px;}
+   Text{text:"Rust 业务逻辑  ·  Slint 原生界面  ·  Windows x64\n分析算法源自 League Akari 1.5.1。客户端通信复用 winer/lcu，许可详见随附文件。";color:#acacb2;wrap:word-wrap;font-size:14px;}
+   Rectangle{AboutSlint{x:1px;y:6px;width:212px;height:132px;}}
+ }
+}
+component TitleStrip inherits Rectangle{
+ in property <bool> mini;
+ in property <string> caption;
+ in-out property <bool> pin;
+ height:mini?28px:36px;
+ TouchArea{double-clicked=>{if(!root.mini){Data.frame(2);}} moved=>{if(self.pressed){Data.frame(0);}}}
+ Label{x:9px;width:parent.width - 160px;color:#a7a7ad;text:root.caption;font-size:12px;}
+ for img[i] in [root.mini?@image-url("akari/Pin24Filled.svg"):@image-url("akari/Subtract24Regular.svg"),root.mini?@image-url("akari/Subtract24Regular.svg"):@image-url("akari/Maximize24Regular.svg"),@image-url("akari/Dismiss24Regular.svg")]:Mini{
+  x:parent.width - (3 - i)*44px;width:44px;icon:img;close:i==2;active:root.mini&&root.pin&&i==0;
+  go=>{if(root.mini&&i==0){root.pin=!root.pin;}else{Data.frame(i==2?3:root.mini?1:i+1);}}
+ }
+}
+component ResizeCorner inherits Rectangle{
+ width:13px;height:13px;
+ for n in [0,1,2]:Rectangle{x:10px - n*3px;y:10px;width:1px;height:1px;background:#858589;}
+ TouchArea{mouse-cursor:nwse-resize;pointer-event(e)=>{if(e.kind==PointerEventKind.down && e.button==PointerEventButton.left){Data.frame(4);}}}
+}
+component Nav inherits Rectangle{
+ in property <int> page;
+ in property <image> icon;
+ in property <string> label;
+ in property <bool> active;
+ out property <bool> hover:tap.has-hover;
+ height:36px;background:active?#1e1e20:tap.has-hover?#1a1a1d:transparent;
+ border-radius:7px;animate background{duration:100ms;}
+ if active:Rectangle{x:0px;y:9px;width:4px;height:18px;border-radius:2px;background:#41e72d;}
+ Image{x:13px;y:9px;width:18px;height:18px;source:root.icon;colorize:root.active?#f5f5f5:root.hover?#dadadc:#99999e;}
+ if self.width>88px:Label{x:44px;width:parent.width - 50px;text:root.label;font-size:13px;color:root.active?#f5f5f5:#cacacd;}
+ tap:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("page",root.page,"");}}
+}
+component Home inherits Rectangle{
+ VerticalLayout{alignment:center;spacing:8px;
+  Image{height:89px;source:@image-url("akari/Logo.svg");image-fit:contain;}
+  Rectangle{height:5px;}
+  Label{height:36px;text:"League Akari";font-family:"Segoe UI";font-size:26px;font-weight:500;horizontal-alignment:center;}
+  Small{text:"Native   v0.3.1";height:19px;color:#929298;horizontal-alignment:center;}
+  Rectangle{height:18px;}
+  if Data.demo||Data.connected:HorizontalLayout{alignment:center;height:58px;
+    Rectangle{width:342px;background:me.has-hover?#29292d:#1f1f22;border-radius:6px;animate background{duration:110ms;}
+     Face{x:13px;width:35px;height:35px;record:Data.account;border-radius:5px;}
+     Label{x:60px;y:8px;height:23px;width:246px;text:Data.account.title;font-weight:600;}
+     Small{x:60px;y:31px;height:18px;text:"当前账号   ·   查看我的战绩";}
+     H{x:310px;text:"›";color:#60ddc4;}
+     me:=TouchArea{mouse-cursor:pointer;clicked=>{Data.act("search",0,"");}}
+    }
+  }
+  HorizontalLayout{alignment:center;spacing:7px;height:33px;
+   home-search:=LineEdit{width:275px;placeholder-text:"游戏名#标签";accepted=>{Data.act("search",0,self.text);}}
+   Btn{width:63px;title:"查询";primary:true;clicked=>{Data.act("search",0,home-search.text);}}
+  }
+  Small{height:27px;text:Data.connected?"已连接   ·   "+Data.user:Data.headline+"，登录后自动连接";horizontal-alignment:center;}
+  HorizontalLayout{alignment:center;spacing:8px;height:31px;
+   Btn{title:"我的战绩";enabled:Data.connected||Data.demo;clicked=>{Data.act("search",0,"");}}
+   Btn{title:"选人助手";clicked=>{Data.act("select",1,"");}}
+  }
+  HorizontalLayout{height:31px;alignment:center;spacing:4px;Cell{label:"最近访问和好友   ›";muted:true;clicked=>{Data.open(2);}}}
+  if Data.recent.length>0:HorizontalLayout{alignment:center;height:29px;spacing:4px;Small{text:"最近查询";}for r in Data.recent:Cell{width:min(101px, (root.width - 100px) / max(1,Data.recent.length));label:r.title;clicked=>{Data.act("q-tab",0,r.key);}}}
+ }
+}
+component MatchDialog inherits Rectangle {
+ background:#06090fbd;
+ init=>{Data.dismiss();Data.equipment="";keys.focus();}
+ callback close;
+ close=>{Data.equipment="";Data.act("close-match",0,"");}
+ TouchArea{clicked=>{root.close();}}
+ keys:=FocusScope{
+    key-pressed(event)=>{if(event.text==Key.Escape){root.close();return accept;}return reject;}
+ }
+ Card{
+   width:min(776px,parent.width - 8px);height:min(684px,parent.height - 24px);
+   x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;
+   background:#202023;border-width:1px;border-color:#3c3c41;border-radius:8px;
+   drop-shadow-blur:22px;drop-shadow-color:#00000070;
+   TouchArea{}
+   H{x:20px;y:12px;height:32px;width:82px;text:"单局详情";font-size:16px;}
+   Small{x:109px;y:12px;height:32px;width:parent.width - 225px;text:Data.detail;color:#c0c1cd;}
+   Btn{x:parent.width - self.width - 14px;y:12px;width:78px;height:32px;title:"关闭  ×";clicked=>{root.close();}}
+   ReviewPane{x:12px;y:56px;width:parent.width - 24px;height:parent.height - 68px;}
+   if Data.equipment!="":Rectangle{x:103px;y:9px;height:38px;width:parent.width - 210px;background:#202023;
+      Label{x:6px;width:parent.width - 12px;text:Data.equipment;color:#73e5d3;}
+   }
+ }
+}
+export component NativeApp inherits Window {
+ title:"League Akari · Native";no-frame:true;background:#141416;preferred-width:1372px;preferred-height:818px;min-width:890px;min-height:610px;
+ default-font-family:"Microsoft YaHei UI";default-font-size:13px;icon:@image-url("akari/Logo.svg");
+ init=>{Palette.color-scheme=ColorScheme.dark;}
+ private property <bool> expanded:false;
+ private property <length> bar:expanded&&root.width>=1016px?176px:52px;
+ private property <[string]> labels:["实时对局","战绩查询","游戏内发送","工具箱","自动化","关于"];
+ private property <[image]> icons:[@image-url("akari/Games24Filled.svg"),@image-url("akari/AnalyticsRound.svg"),@image-url("akari/Send24Regular.svg"),@image-url("akari/ToolFilled.svg"),@image-url("akari/AiStatus.svg"),@image-url("akari/Info24Regular.svg")];
+ private property <bool> home:Data.page==1&&Data.profile=="";
+ Rectangle{x:0;y:0;width:root.bar;background:#101012;
+  Image{x:16px;y:20px;width:20px;height:20px;source:@image-url("akari/Logo.svg");}
+  if root.bar>52px:Label{x:48px;y:10px;height:40px;font-weight:650;text:"League Akari";}
+  TouchArea{x:0;y:0;height:52px;mouse-cursor:pointer;clicked=>{root.expanded=!root.expanded;}}
+  for pg[i] in [1,0,4,3,5]:Nav{x:4px;width:parent.width - 8px;y:i==4?parent.height - 121px:56px + i*40px;page:pg;
+   icon:root.icons[pg];active:pg==Data.page||(Data.page==2&&pg==(Data.tool-messages?3:0));label:root.labels[pg];
+   if self.hover&&root.bar==52px:Rectangle{x:46px;width:80px;height:27px;background:#373739;border-radius:4px;z:71;
+    Label{text:root.labels[pg];horizontal-alignment:center;font-size:12px;}
+   }
+  }
+  Mini{x:4px;y:parent.height - 81px;width:44px;height:36px;icon:@image-url("akari/PlugConnected24Filled.svg");active:Data.connected;go=>{Data.act("refresh",0,"");}}
+  Mini{x:4px;y:parent.height - 41px;width:44px;height:36px;icon:@image-url("akari/Settings24Filled.svg");go=>{Data.setting=0;Data.open(1);}}
+  if root.bar>52px:Label{x:48px;y:parent.height - 81px;height:36px;width:122px;font-size:12px;color:#a2a2a7;text:Data.user;}
+  if root.bar>52px:Label{x:48px;y:parent.height - 41px;height:36px;width:122px;text:"偏好设置";}
+  z:30;
+ }
+ Rectangle{x:root.bar;width:parent.width - root.bar;
+  TitleStrip{y:0;caption:"";}
+  if !root.home:HorizontalLayout{x:15px;y:3px;height:30px;alignment:start;spacing:root.width - root.bar<960px?4px:9px;width:parent.width - (root.width - root.bar<960px?369px:463px);
+   Image{width:17px;source:root.icons[Data.page];colorize:#e1e1e4;image-fit:contain;}
+   H{text:root.labels[Data.page];font-size:14px;}
+   if Data.page==0 && root.width - root.bar>1000px:Small{text:Data.mode+"   ·   "+Data.stage;}
+   if Data.page==0 && Data.players.length>0:Btn{height:25px;quiet:true;title:["按位置","按胜率","按 KDA","按评分","原始顺序","预组队"][Data.sort-order]+"  ›";clicked=>{Data.open(4);}}
+   if Data.page==0:Btn{height:25px;quiet:true;title:"标签";clicked=>{Data.dismiss();Data.show-tags=true;}}
+   if Data.page==0:Btn{height:25px;quiet:true;title:"游戏内发送";clicked=>{Data.act("page",2,"");}}
+   if Data.page==0 && Data.players.length>0 && root.width - root.bar>1110px:Small{text:Data.progress;color:#89898f;}
+   if Data.page==1:Label{text:Data.profile;font-size:12px;color:#53e7d1;}
+  }
+  if !root.home:Rectangle{width:parent.width<960px?120px:215px;x:parent.width - 228px - self.width;y:4px;height:28px;
+    Rectangle{x:0;y:0;width:parent.width - 4px;height:28px;border-radius:4px;border-width:1px;border-color:open-search.has-hover?#5ac6b3:#343438;background:#242428;
+      Small{x:10px;text:parent.width<159px?"搜索玩家":"搜索游戏名#标签";color:#b9b9be;}
+      Image{x:parent.width - 24px;width:14px;source:@image-url("akari/Search24Regular.svg");colorize:#bebec5;}
+      open-search:=TouchArea{mouse-cursor:text;clicked=>{Data.open(2);}}
+    }
+  }
+  for ico[i] in [@image-url("akari/ArrowClockwise24Regular.svg"),@image-url("akari/CursorClick24Regular.svg")]:Mini{
+   x:parent.width - 222px + i*36px;y:0;width:36px;height:36px;icon:ico;go=>{Data.act(i==0?"refresh":"select",1,"");}
+  }
+  Rectangle{x:parent.width - 142px;y:11px;height:14px;width:1px;background:#38383a;}
+  if !root.home && Data.page==1:ReaderTabs{y:36px;height:35px;}
+  if !root.home && Data.page!=0 && Data.page!=1:Rectangle{y:36px;height:35px;
+   Rectangle{y:34px;height:1px;background:#2d2d30;}
+   HorizontalLayout{x:18px;width:parent.width - 36px;spacing:19px;alignment:start;
+    for name[i] in (Data.page==2&&Data.tool-messages?["奖励领取","游戏内发送"]:Data.page==0||Data.page==2?["实时对局","游戏内发送"]:Data.page==1?["玩家概览","返回对局"]:Data.page==4?["自动游戏流程","选人助手","其他"]:Data.page==3?["奖励领取","游戏内发送"]:["关于 Akari"]):Rectangle{
+     width:tabtxt.preferred-width+4px;
+     private property <bool> on:i==(Data.page==2?1:Data.page==4?Data.config-tab:0);
+     tabtxt:=Label{text:name;color:parent.on?#58ebd6:tab.has-hover?#ffffff:#cbcbcf;font-size:13px;font-weight:600;}
+     if on:Rectangle{y:32px;height:2px;background:#52edd5;}
+     tab:=TouchArea{mouse-cursor:pointer;clicked=>{
+       if(Data.page==0||Data.page==2){Data.act("page",i==0?(Data.tool-messages?3:0):2,"");}
+       else if(Data.page==4){Data.config-tab=i;}else if(Data.page==3&&i==1){Data.act("page",2,"");}
+       else if(Data.page==1&&i==1){Data.act("page",0,"");}
+     }}
+    }
+   }
+
+  }
+  area:=Rectangle{y:root.home||Data.page==0?36px:71px;height:parent.height - self.y;clip:true;
+   if Data.page==0:Live{}
+   if root.home:Home{}
+   if Data.page==1&&!root.home:Lookup{}
+   if Data.page>1:Tools{width:min(parent.width,848px);}
+   if Data.detail!="":MatchDialog{}
+
+  }
+  if Data.notice!="":Card{width:min(parent.width*0.8,520px);height:42px;y:parent.height - 70px;background:#35353b;border-color:#517974;
+   Label{x:12px;width:parent.width - 24px;color:#96efd3;text:Data.notice;horizontal-alignment:center;}
+  }
+  if Data.ready!="":Card{width:60%;height:50px;y:80px;background:#184139;
+   Label{x:24px;text:Data.ready;color:#78edc4;}Btn{x:parent.width - 100px;y:9px;width:88px;title:"取消本次";clicked=>{Data.act("submit",0,"");}}
+  }
+ }
+ Timer{interval:50ms;running:Data.hovering && !Data.hover-open;triggered=>{Data.hover-open=true;}}
+ Timer{interval:155ms;running:Data.hover-open && !Data.hovering && !Data.on-popup;triggered=>{Data.hover-open=false;}}
+ if Data.page==0 && Data.hover-open && Data.popup-text!="" && !Data.show-tags && Data.editing<0 && Data.menu-index<0:TagPopover{z:51;screen-w:root.width;screen-h:root.height;}
+ if Data.page==0 && Data.menu-index>=0 && Data.menu-index<Data.cards.length:PlayerMenu{z:53;}
+ if Data.editing>=0 && ((Data.page==0 && Data.editing<Data.cards.length)||Data.page==1):NoteEditor{z:53;}
+ if Data.show-tags:TagSettings{z:55;}
+ if Data.tab-menu>=0&&Data.tab-menu<Data.tabs.length:Rectangle{z:54;
+  TouchArea{clicked=>{Data.tab-menu=-1;}}
+  Card{x:clamp(Data.tab-x,5px,root.width - 164px);y:67px;width:158px;height:145px;background:#303034;border-width:1px;border-color:#45454b;
+   for option[i] in ["刷新","关闭","关闭其他标签页","关闭右侧标签页"]:Cell{x:5px;y:5px+i*34px;width:148px;height:33px;label:option;muted:true;
+    clicked=>{Data.act(i==0?"reload-one":i==1?"q-close":"desk-close",i - 1,Data.tabs[Data.tab-menu].key);Data.tab-menu=-1;}}
+  }
+ }
+ if Data.pane>0:DeskLayer{z:54;}
+ ResizeCorner{x:parent.width - 13px;y:parent.height - 13px;}
+}
+export component Selection inherits Window{
+ title:"Akari · 选人助手";no-frame:true;always-on-top:pin;preferred-width:409px;preferred-height:472px;min-width:360px;min-height:360px;
+ default-font-family:"Microsoft YaHei UI";default-font-size:13px;icon:@image-url("akari/Logo.svg");background:#141416;
+ in-out property <bool> pin:true;
+ init=>{Palette.color-scheme=ColorScheme.dark;}
+ TitleStrip{y:0;mini:true;caption:"League Akari  -  选人助手";pin <=> root.pin;}ResizeCorner{x:parent.width - 13px;y:parent.height - 13px;}
+ HorizontalLayout{x:12px;y:30px;width:parent.width - 24px;height:28px;spacing:5px;
+  H{text:Data.live?Data.mode:"选人助手";font-size:16px;horizontal-stretch:1;}
+  if Data.live:Btn{title:"重新读取";height:24px;quiet:true;clicked=>{Data.act("sync",0,"");}}
+  if Data.public-pool&&Data.live:Btn{height:24px;title:Data.paused?"恢复":"暂停";active:Data.paused;clicked=>{Data.act("pause",0,"");}}
+
+ }
+ Card{x:12px;y:63px;width:parent.width - 24px;height:83px;background:#242426;
+  Small{x:16px;y:6px;height:19px;text:"当前英雄";}
+  H{x:16px;y:23px;height:22px;width:39%;text:Data.hand;}
+  TouchArea{x:7px;y:6px;width:36%;height:60px;enabled:Data.held>0;mouse-cursor:pointer;clicked=>{Data.act("build",Data.held,"");}}
+  Label{x:parent.width * 0.39;y:25px;height:30px;text:"→";color:#74dfbe;font-size:20px;}
+  Small{x:parent.width * 0.49;y:6px;height:19px;text:Data.public-pool?"本局目标":"选人推荐";}
+  H{x:parent.width * 0.49;y:23px;height:22px;width:32%;text:Data.target;}
+  if Data.live&&Data.public-pool:Btn{x:parent.width - 77px;y:16px;width:64px;title:"取消";clicked=>{Data.act("target",0,"");}}
+  Label{x:16px;y:48px;height:27px;width:parent.width - 32px;font-size:12px;color:Data.paused||!Data.live?#ffcf88:#79e9c6;text:Data.note;}
+ }
+ HorizontalLayout{x:12px;y:154px;height:29px;width:parent.width - 24px;spacing:6px;
+  LineEdit{text <=> Data.search;placeholder-text:"搜索英雄名、英文名或编号";edited=>{Data.act("query",0,self.text);}}
+  if Data.live&&Data.public-pool:Btn{height:29px;title:Data.list-on?"收藏候抢 · 开":"收藏候抢 · 关";active:Data.list-on;clicked=>{Data.act("list",0,"");}}
+ }
+ ScrollView{x:12px;y:190px;height:parent.height - 199px;width:parent.width - 22px;
+  VerticalLayout{spacing:8px;alignment:start;
+   if Data.wishes!="":Small{text:"收藏顺序    "+Data.wishes;color:#f6cd86;height:20px;}
+   if Data.guide!="":Card{VerticalLayout{padding:11px;spacing:7px;
+    HorizontalLayout{height:30px;H{text:Data.guide;horizontal-stretch:1;font-size:14px;}Cell{label:"收起 ×";clicked=>{Data.act("build",0,"");}}}
+    for block in Data.guide-blocks:Zone{height:block.kit.length>0?71px:43px;
+     Small{x:10px;y:7px;height:25px;text:block.r.title;color:#6be3cb;}
+     for icon[i] in block.kit:Rectangle{x:77px+31px*i;y:7px;width:28px;height:28px;
+       Face{record:icon;width:27px;height:27px;border-radius:4px;}
+     }
+     Text{x:block.kit.length>0?9px:75px;y:block.kit.length>0?37px:4px;height:32px;width:parent.width - self.x - 6px;vertical-alignment:center;wrap:word-wrap;overflow:elide;color:#d1d2dc;font-size:11px;text:block.r.sub;}
+    }
+   }}
+   HorizontalLayout{height:26px;
+    H{text:(Data.search!=""?"搜索结果":Data.public-pool?"公共备战席":"可选英雄")+"   "+Data.picks.length;font-size:15px;}
+    Small{text:Data.quick&&Data.live&&Data.public-pool?"按卡片指定目标":"点击英雄看攻略";horizontal-alignment:right;}
+   }
+   if Data.picks.length==0:Small{height:54px;text:Data.search!=""?"未找到英雄":"正在等待客户端提供英雄列表";horizontal-alignment:center;}
+   Rectangle{height:ceil(Data.picks.length / 2)*51px;
+    for item[idx] in Data.picks:Card{
+     x:mod(idx,2)*parent.width/2;y:floor(idx/2)*51px;width:parent.width/2 - 5px;height:47px;border-radius:4px;background:item.on?#21403d:#252528;
+     Face{x:5px;y:7px;width:33px;height:33px;border-radius:4px;record:item;}
+     Label{x:44px;y:4px;height:20px;width:parent.width - (Data.public-pool&&Data.live?120px:50px);font-size:12px;text:item.title;font-weight:650;}
+     Small{x:44px;y:24px;height:18px;width:parent.width - (Data.public-pool&&Data.live?120px:50px);color:#63e5ce;font-size:11px;text:item.sub;}
+     TouchArea{x:0px;width:parent.width - (Data.public-pool&&Data.live?75px:0px);mouse-cursor:pointer;
+      pointer-event(e)=>{if(Data.quick&&Data.live&&Data.public-pool&&item.ok&&e.kind==PointerEventKind.down&&e.button==PointerEventButton.left){Data.act("target",item.id,"");}}
+      clicked=>{if(!Data.quick||!Data.live||!Data.public-pool){Data.act("build",item.id,"");}}}
+     if Data.public-pool&&Data.live:Cell{x:parent.width - 74px;y:7px;width:24px;height:32px;size:14;muted:true;label:item.side?"★":"☆";selected:item.side;line:true;clicked=>{Data.act("star",item.id,"");}}
+     if Data.public-pool&&Data.live:Rectangle{x:parent.width - 49px;y:6px;width:44px;height:35px;border-radius:4px;
+        background:aim.pressed?#387064:aim.has-hover?#2c5049:#1d3c37;opacity:aim.enabled?1:0.55;
+        Label{text:Data.quick?"攻略":item.mid;color:#7be9d8;font-size:13px;horizontal-alignment:center;}
+        aim:=TouchArea{enabled:Data.quick||item.ok;mouse-cursor:pointer;pointer-event(e)=>{if(e.kind==PointerEventKind.down&&e.button==PointerEventButton.left){Data.act(Data.quick?"build":"target",item.id,"");}}}
+     }
+    }
+   }
+  }
+ }
+}

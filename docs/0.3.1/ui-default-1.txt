@@ -1,0 +1,12 @@
+created_ms=173
+live_scroll=-540 next=0 histories=10x50
+popup=9 open=true x=184 y=162
+options_on=13
+filtered_history=10 sorted_player=sample2
+menu=0 xy=334/110
+page=2 selected={"sample2"}
+scale=1 selection_width=409.0
+profile=10x5 inline_tabs=6 roster_jump=1 history_menu=1 tab_restore=1 scout=1 map_split=1 narrow=1
+scroll_snapshot_21_median_us=88042 p95_us=117692
+scrolled_px=645
+PASS settings=1 wishlist_drag=1 player_drag=1 tab_menu=1 contacts=1 guide=1 chart=2 stats=1 skills=1 kill_map=1 templates=1 reward_group=1 tray_restore=1 topmost=1 roster=10 games=50 popups=1 bench=8 swapped=104 hide_reopen=1 detail_close=3 detail_scroll=1 compact=1 tag_hover=3 met_click=1 notes=1 tag_preset=1 live_sort=1 independent_scroll=1 champion_filter=1 card_preview=1 short=1
