@@ -1,0 +1,134 @@
+name: Akari Windows
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: ${{ !github.event.deleted }}
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [test, package]
+    name: Windows x64 / ${{ matrix.task }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_BUILD_JOBS: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows toolchain
+        id: rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --no-self-update
+          if ($LASTEXITCODE) { throw 'Unable to install the Rust toolchain' }
+          rustup default stable-x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Unable to select the Rust toolchain' }
+          "rust=$((rustc --version).Split(' ')[1])" >> $env:GITHUB_OUTPUT
+          Get-Command 7z.exe
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.task == 'package'
+        with:
+          path: |
+            ~/.cargo/registry
+            .build/opt031/target/x86_64-pc-windows-msvc/portable
+            .build/opt031/target/portable
+          key: win-msvc-portable-v1-${{ steps.rust.outputs.rust }}-${{ hashFiles('Cargo.lock') }}
+      - name: Fetch locked dependencies
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
+      - name: Offline tests
+        if: matrix.task == 'test'
+        run: .\tests\run.ps1
+      - name: Build and check both archives
+        if: matrix.task == 'package'
+        shell: pwsh
+        run: |
+          .\scripts\package.ps1 -NoUpload
+          $archives = @(Get-ChildItem -File release/Akari-Native-*-Win-x64.7z)
+          if ($archives.Count -ne 1) { throw 'Expected one portable 7z' }
+          $file = $archives[0]
+          $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii release/portable.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.task == 'package'
+        with:
+          name: Akari-Windows-x64-${{ github.sha }}
+          path: |
+            release/Akari-Native-*-Win-x64.7z
+            release/portable.sha256
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 14
+
+  deploy:
+    name: Publish verified 7z
+    needs: windows
+    if: github.repository == '77malong/Akari-Lite' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: akari-production
+    concurrency:
+      group: akari-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Akari-Windows-x64-${{ github.sha }}
+          path: dist
+      - name: Check archive and main branch
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          files=(Akari-Native-*-Win-x64.7z)
+          [[ ${#files[@]} == 1 && ${files[0]} =~ ^Akari-Native-[0-9]+\.[0-9]+\.[0-9]+-Win-x64\.7z$ ]]
+          file=${files[0]}
+          hash=$(sha256sum "$file" | cut -d ' ' -f1)
+          grep -Fxq "$hash  $file" portable.sha256
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer push is on main. Keeping this run as a build artifact."
+            exit 0
+          fi
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Send to the restricted receiver and verify public download
+        if: steps.verify.outputs.file != ''
+        env:
+          FILE: ${{ steps.verify.outputs.file }}
+          HASH: ${{ steps.verify.outputs.hash }}
+          SSH_KEY: ${{ secrets.AKARI_SSH_KEY }}
+          SSH_HOST: ${{ secrets.AKARI_SSH_HOST }}
+          HOST_KEY: ${{ secrets.AKARI_HOST_KEY }}
+          PUBLIC_URL: ${{ secrets.AKARI_DOWNLOAD_URL }}
+        shell: bash
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/akari_key"
+          hosts="$RUNNER_TEMP/akari_hosts"
+          trap 'rm -f -- "$key" "$hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key"
+          printf 'akari-origin %s\n' "$HOST_KEY" > "$hosts"
+          unset SSH_KEY
+          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=akari-origin -o UserKnownHostsFile="$hosts" \
+            "akari-ci@$SSH_HOST" "publish $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT $GITHUB_SHA $FILE $HASH" < "$FILE"
+          curl -fsS --retry 3 --max-time 90 -D "$RUNNER_TEMP/headers" -o "$RUNNER_TEMP/download" "$PUBLIC_URL"
+          grep -Fiq "filename=\"$FILE\"" "$RUNNER_TEMP/headers"
+          printf '%s  %s\n' "$HASH" "$RUNNER_TEMP/download" | sha256sum --check -
+          echo "Published $FILE (SHA-256 $HASH)" >> "$GITHUB_STEP_SUMMARY"
