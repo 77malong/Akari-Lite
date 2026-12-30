@@ -36,7 +36,15 @@ cargo fetch --locked --target x86_64-pc-windows-msvc
 - UI 变更后运行 `.\tests\run.ps1 -Full`，通过独立的离线测试程序回放默认与兼容渲染。
 - 发行前运行 `.\scripts\verify.ps1`，覆盖不同缩放比例、打包与解压校验。
 
-## 发布便携包
+## 推送后自动打包
+
+[Windows 构建记录](https://github.com/77malong/Akari-Lite/actions/workflows/windows.yml)中每次推送生成一份按提交区分的便携包，保留 14 天。Windows 任务并行运行离线测试和打包检查。推送不会自动改动 Cargo.toml 中的版本号，也不会为每个提交创建 GitHub Release。
+
+只有本仓库 `main` 的最新提交在两项检查都通过后才更新固定下载地址。其他分支和标签只生成构建包。在 Actions 页面也能手动重跑。部署任务不会检出仓库代码，只接收本次构建的 7z 和校验值。发布失败时查看 `Publish verified 7z` 的日志。
+
+服务器端的 [受限接收程序](scripts/receive.py) 和 [发布程序](scripts/publish.py) 由管理员独立安装，推送不会替换服务器上的程序。SSH 账号只接收指定格式的压缩包。部署使用仅允许 main 的 `akari-production` 环境，依赖环境密钥 `AKARI_SSH_HOST`、`AKARI_SSH_KEY`、`AKARI_HOST_KEY` 和 `AKARI_DOWNLOAD_URL`。仓库不包含这些值。
+
+## 本地发布便携包
 
 默认只生成本地文件。工作区根目录存在本机配置 `akari-native.publish.json` 时，`.\scripts\package.ps1` 和 `.\scripts\verify.ps1` 在校验通过后自动发布 7z。临时只做本地构建可加 `-NoUpload`。仅运行测试或 Cargo 编译不会发布。包名读取 Cargo.toml 的版本，打包时会核对 Windows 文件版本，避免复用旧程序。
 

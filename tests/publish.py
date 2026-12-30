@@ -19,7 +19,7 @@ def test_promotion():
         (root / old).write_bytes(b"old")
         current.symlink_to(old)
 
-        def run(name, data, fail=False, corrupt=False):
+        def run(name, data, fail=False, corrupt=False, order=None):
             stage = ".upload-" + uuid4().hex
             (root / stage).write_bytes(data)
             digest = hashlib.sha256(b"other" if corrupt else data).hexdigest()
@@ -31,7 +31,7 @@ def test_promotion():
                     raise RuntimeError("Simulated origin failure")
 
             try:
-                publish(root, stage, name, digest, verify)
+                publish(root, stage, name, digest, verify, run=order)
             finally:
                 assert not (root / stage).exists()
 
@@ -54,7 +54,13 @@ def test_promotion():
         run(new, b"rebuilt")
         assert current.read_bytes() == b"rebuilt"
         assert (root / old).read_bytes() == b"old"
-        print("PASS bad payload, bad filename, rollback, retry, stale release and rebuild")
+        run(new, b"ci", order=(20, 1))
+        rejected(ValueError, new, b"older run", order=(19, 2))
+        rejected(RuntimeError, new, b"failed", order=(21, 1), fail=True)
+        run(new, b"retry", order=(20, 2))
+        rejected(ValueError, new, b"stale retry", order=(20, 1))
+        assert current.read_bytes() == b"retry"
+        print("PASS bad payload, bad filename, rollback, retry, stale release, rebuild and CI order")
 
 
 if __name__ == "__main__":

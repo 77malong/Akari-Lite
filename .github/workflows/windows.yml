@@ -122,7 +122,7 @@ jobs:
           key="$RUNNER_TEMP/akari_key"
           hosts="$RUNNER_TEMP/akari_hosts"
           trap 'rm -f -- "$key" "$hosts"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$key"
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$key"
           printf 'akari-origin %s\n' "$HOST_KEY" > "$hosts"
           unset SSH_KEY
           ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \

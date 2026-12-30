@@ -38,7 +38,7 @@ def point_at(link, target):
         temp.unlink(missing_ok=True)
 
 
-def publish(root, stage, name, digest, verify):
+def publish(root, stage, name, digest, verify, *, run=None):
     if not re.fullmatch(r"\.upload-[a-f0-9]{32}", stage):
         raise ValueError("Unexpected staging path")
     archive = root / stage
@@ -51,6 +51,11 @@ def publish(root, stage, name, digest, verify):
         # Lock the check, promotion and verification as a single operation.
         with (root / ".publish.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            marker = root / ".ci-order"
+            if run and marker.exists():
+                last = tuple(map(int, marker.read_text().split()))
+                if run < last:
+                    raise ValueError("A newer workflow run was already published")
             previous = link.resolve(strict=True)
             if not link.is_symlink() or not previous.is_relative_to(root) or not previous.is_file():
                 raise ValueError("Unexpected current release link")
@@ -63,15 +68,24 @@ def publish(root, stage, name, digest, verify):
             dest.parent.mkdir(mode=0o750, exist_ok=True)
             if dest.parent.resolve() != dest.parent:
                 raise ValueError("Unexpected release directory")
-            gid = root.stat().st_gid
-            os.chown(dest.parent, -1, gid)
+            owner = root.stat()
+            # Local uploads may run as root. CI runs as the directory owner
+            # in a setgid directory and cannot change group arbitrarily.
+            if os.geteuid() == 0:
+                os.chown(dest.parent, owner.st_uid, owner.st_gid)
+                os.chown(archive, -1, owner.st_gid)
+            elif dest.parent.stat().st_gid != owner.st_gid or archive.stat().st_gid != owner.st_gid:
+                raise PermissionError("Expected the inherited download group")
             dest.parent.chmod(0o750)
-            os.chown(archive, -1, gid)
             archive.chmod(0o640)
             os.replace(archive, dest)
             point_at(link, dest.relative_to(root))
             try:
                 verify()
+                if run:
+                    pending = root / (".ci-order-" + uuid4().hex)
+                    pending.write_text(f"{run[0]} {run[1]}\n")
+                    os.replace(pending, marker)
             except BaseException:
                 point_at(link, previous.relative_to(root))
                 print("Rolled back to", previous.name, file=sys.stderr)
