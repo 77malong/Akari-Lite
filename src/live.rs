@@ -88,21 +88,27 @@ fn history(s: &State, imgs: &Images, p: &Profile, card: &mut Player) {
     card.heroes = stable(card.heroes.clone(), heroes);
 }
 
-fn jungle(card: &mut Player, p: &Profile, enemy: bool, my_role: i32, s: &State) {
+fn jungle(card: &mut Player, p: &Profile, seat: &Seat, my_role: i32, s: &State) {
+    let enemy = seat.enemy;
     let j = p.jungle(0);
     if j.n == 0 {
         return;
     }
     card.info.jg = true;
-    let scout = crate::scouting::Scout::read(p.games.iter().filter_map(|g| g.analysis.as_ref()), 0);
-    let (lead, mut hint) = scout.short();
-    if !enemy {
-        hint = hint.replace("做眼", "留控");
+    let side = team_for(&s.snap, &card.info.key);
+    let hero = card.info.id as i64;
+    let scout = crate::scouting::Scout::context(p.scouting(), 0, hero, side);
+    let (lead, hint) = scout.short();
+    if active_jungler(&s.snap,seat) {
+        card.bands = stable(card.bands.clone(),scout.plan.bands());
     }
     card.scout_tip = scout.brief(&j, enemy, my_role).into();
     let mut scopes = vec![];
     let mut heroes = vec![0];
-    for g in &p.games {
+    if hero > 0 && p.scouting().any(|g| g.hero == hero && g.analysis.is_some()) {
+        heroes.push(hero)
+    }
+    for g in p.scouting() {
         if g.analysis.is_some() && !heroes.contains(&g.hero) {
             heroes.push(g.hero)
         }
@@ -112,12 +118,11 @@ fn jungle(card: &mut Player, p: &Profile, enemy: bool, my_role: i32, s: &State) 
         if a.n == 0 {
             continue;
         }
-        let stat = crate::scouting::Scout::read(
-            p.games
-                .iter()
-                .filter(|g| id == 0 || g.hero == id)
-                .filter_map(|g| g.analysis.as_ref()),
+        let stat = crate::scouting::Scout::context(
+            p.scouting().filter(|g| id == 0 || g.hero == id),
             0,
+            if id == 0 { hero } else { id },
+            side,
         );
         let counts = |i: usize| {
             [i, i + 2]
@@ -128,7 +133,7 @@ fn jungle(card: &mut Player, p: &Profile, enemy: bool, my_role: i32, s: &State) 
         scopes.push(Row {
             id: id as i32,
             title: if id == 0 {
-                "全部英雄".into()
+                "综合倾向".into()
             } else {
                 s.champion(id).into()
             },
@@ -314,8 +319,15 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
                     "暂无近期对局"
                 }
                 .into();
+                let show_jungle =
+                    s.prefs.all_jungle || card.info.role == 2 || m.spells.contains(&11);
+                let my_role = s
+                    .people
+                    .iter()
+                    .find(|p| p.id == crate::tags::owner(s))
+                    .map_or(0, seat_role);
                 card.revision = format!(
-                    "{}/{}/{}/{}/{}",
+                    "{}/{}/{}/{}/{}/{}/{}/{}/{}/{}/{}/{:?}/{}/{}/{}/{}",
                     s.api.key,
                     p.stamp,
                     p.games
@@ -323,7 +335,18 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
                         .filter(|g| s.icons.contains_key(&g.hero))
                         .count(),
                     s.champs.len(),
-                    p.games.len()
+                    p.games.len(),
+                    p.details(),
+                    m.hero,
+                    team_for(&s.snap, &m.id),
+                    my_role,
+                    m.enemy,
+                    show_jungle,
+                    p.depth.focus,
+                    p.depth.scanned,
+                    p.depth.older.len(),
+                    active_jungler(&s.snap,m),
+                    s.api.round
                 )
                 .into();
                 let prev = old.row_data(i).filter(|c| c.info.key == card.info.key);
@@ -332,7 +355,15 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
                     card.games = c.games;
                     card.heroes = c.heroes;
                     card.badges = c.badges;
-                    card.heat = c.heat;
+                    if cached && show_jungle {
+                        card.info.jg = c.info.jg;
+                        card.heat = c.heat;
+                        card.scout_tabs = c.scout_tabs;
+                        card.scout_tip = c.scout_tip;
+                        card.map_title = c.map_title;
+                        card.zones = c.zones;
+                        card.bands = c.bands;
+                    }
                     card.scores = c.scores;
                     card.lanes = c.lanes;
                     card.met = c.met;
@@ -340,17 +371,8 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
                 if !cached {
                     history(s, imgs, p, &mut card)
                 }
-                if s.prefs.all_jungle || card.info.role == 2 || m.spells.contains(&11) {
-                    jungle(
-                        &mut card,
-                        p,
-                        m.enemy,
-                        s.people
-                            .iter()
-                            .find(|p| p.id == crate::tags::owner(s))
-                            .map_or(0, seat_role),
-                        s,
-                    )
+                if show_jungle && !cached {
+                    jungle(&mut card, p, m, my_role, s)
                 }
             }
             crate::tags::fill(&mut card, s, p, imgs, &groups, bounds);

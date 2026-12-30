@@ -32,6 +32,24 @@ fn capture(w: &Window, folder: &Path, name: &str) -> Result<(), Box<dyn std::err
 fn logical_width(win: &Window) -> f32 {
     win.size().width as f32 / win.scale_factor()
 }
+// Both the solo card and the middle card of five cover the window center.
+// Find the first band of exposed canvas below them in the rendered frame.
+// Sample the canvas itself, so there is no dependency on theme colors.
+fn first_row_bottom(win: &Window, second_team: bool) -> Result<f32, Box<dyn std::error::Error>> {
+    let pixels = win.take_snapshot()?;
+    let (w, h) = (pixels.width() as usize, pixels.height() as usize);
+    let bytes = pixels.as_bytes();
+    let pixel = |x: usize, y: usize| &bytes[4 * (y * w + x)..][..4];
+    let canvas = pixel(w / 2, h - 5);
+    let clear = |y| (w / 2 - 32..w / 2 + 32).all(|x| pixel(x, y) == canvas);
+    if clear(h / 3) || clear(3 * h / 4) == second_team {
+        return Err(format!("wrong number of rendered rows, expected second={second_team}").into());
+    }
+    let bottom = (h / 3..h * 3 / 5)
+        .find(|&y| clear(y) && clear(y + 1))
+        .ok_or("missing half-height gap")?;
+    Ok(bottom as f32 / win.scale_factor())
+}
 fn tap(win: &Window, x: f32, y: f32) {
     use slint::platform::{PointerEventButton, WindowEvent};
     let position = slint::LogicalPosition::new(x, y);
@@ -105,19 +123,82 @@ pub fn exercise(
     let passed = Rc::new(Cell::new(false));
     let done = passed.clone();
     let mut log = format!("created_ms={}\n", begin.elapsed().as_millis());
+    let mut roster = Vec::new();
+    let mut two_team_bottom = 0.;
     let mut step = 0;
+    let mut ready = Instant::now();
     let t = Timer::default();
     t.start(TimerMode::Repeated,Duration::from_millis(290),move||{
+  // Snapshot encoding can take longer than the periodic timer. Give Slint
+  // a full event-loop turn after the last input, including the hover timer.
+  if Instant::now()<ready{return}
   let mut run=||->Result<bool,Box<dyn std::error::Error>>{
    let d=w.global::<Data>();let click=|n:&str,i,v:&str|d.invoke_act(n.into(),i,v.into());
    match step{
-    0=>{capture(w.window(),&dir,"main")?;let mut s=state.lock().unwrap();crate::demo::populate(&mut s);s.revision+=1;}
+    0=>{capture(w.window(),&dir,"main")?;let mut s=state.lock().unwrap();crate::demo::populate(&mut s);
+     roster=s.people.clone();s.revision+=1;step=199;}
+    200=>{
+     two_team_bottom=first_row_bottom(w.window(),true)?;
+     let mut s=state.lock().unwrap();
+     s.snap=serde_json::json!({"phase":"Lobby","mode":"KIWI","queueId":2400});
+     s.people.truncate(1);s.people[0].lane.clear();s.people[0].spells=[4,32];s.revision+=1;
+    }
+    201|203|204=>{
+     let (count,allies)=match step{201=>(1,1),203=>(5,5),_=>(1,0)};
+     if d.get_players().row_count()!=count||d.get_allies()!=allies{return Err("single-team roster".into())}
+     let bottom=first_row_bottom(w.window(),false)?;
+     log.push_str(&format!("team_layout players={count} allies={allies} bottom={bottom:.1} paired={two_team_bottom:.1}\n"));
+     if (bottom-two_team_bottom).abs()>1.5{return Err("single team changed card height".into())}
+     if step==201{
+      capture(w.window(),&dir,"live-solo")?;
+      use slint::platform::WindowEvent;
+      let position=slint::LogicalPosition::new(logical_width(w.window())/2.,bottom-26.);
+      w.window().dispatch_event(WindowEvent::PointerMoved{position});
+      w.window().dispatch_event(WindowEvent::PointerScrolled{position,delta_x:0.,delta_y:-350.});
+      w.window().dispatch_event(WindowEvent::PointerExited);
+     }else if step==203{
+      let mut s=state.lock().unwrap();s.people=vec![roster[5].clone()];s.revision+=1;
+     }else{
+      let mut s=state.lock().unwrap();s.people=std::mem::take(&mut roster);
+      s.snap=serde_json::json!({"mode":"CLASSIC","queueId":420,"gameId":777,"phase":"InProgress",
+        "teamOne":[{"puuid":"sample0"}],"teamTwo":[{"puuid":"sample5"}]});
+      crate::game_clock::inject(&mut s,164);s.revision+=1;step=0;
+     }
+    }
+    202=>{
+     if d.get_live_scroll()>= -1.{return Err("single-team history did not scroll".into())}
+     log.push_str(&format!("solo_scroll={}\n",d.get_live_scroll()));
+     let mut s=state.lock().unwrap();s.people=roster[..5].to_vec();s.revision+=1;
+    }
     1=>{if d.get_players().row_count()!=10{return Err("roster".into())}capture(w.window(),&dir,"live")?;
      if d.get_cards().row_count()!=10 || d.get_cards().iter().any(|c|c.games.row_count()!=50||c.heroes.row_count()==0||c.level.is_empty()||c.flex_tier==0){return Err("live history".into())}
+     if d.get_clock_slot()!=0{return Err("early clock".into())}
+     if d.get_live_context()||!d.get_red_band().key.is_empty(){return Err("context must default off".into())}
+     click("desk-option",0,"live-context");
+     step=139;
+    }
+    140=>{
+     if !d.get_live_context(){return Err("context option".into())}
+     {
+      let mut s=state.lock().unwrap();
+      crate::game_clock::inject(&mut s,165);
+      crate::game_clock::inject_context(&mut s,200,crate::context::Signals{
+       kills:Some(0),deaths:Some(1),assists:Some(0),dead:Some(true),respawn:Some(8),
+       level:Some(3),cs:Some(12),items:Some(2),death:Some(163),fight:Some(163),last_team:Some(100),
+       ..Default::default()
+      });
+     }
      w.window().dispatch_event(slint::platform::WindowEvent::PointerMoved{position:slint::LogicalPosition::new(466.,566.)});step=84;
     }
     85=>{
-     if !d.get_hover_open()||d.get_popup_kind()!=50{return Err("jungle hover".into())}
+     if !d.get_hover_open()||d.get_popup_kind()!=50{
+      let c=d.get_cards().row_data(6).ok_or("missing enemy jungler")?;
+      return Err(format!("jungle hover: open={} pending={} kind={} selected={} map={} text={} tabs={}",d.get_hover_open(),d.get_hovering(),d.get_popup_kind(),d.get_popup_owner(),c.info.jg,c.scout_tip.len(),c.scout_tabs.row_count()).into())
+     }
+     let detail=d.get_cards().row_data(d.get_popup_owner() as usize).ok_or("hover owner")?;
+     if d.get_clock_slot()!=1 || detail.bands.row_count()!=12{return Err("clock rollover on player card".into())}
+     if d.get_red_band().key!="sample5" || !d.get_red_band().mid.contains("复活 8 秒") || !d.get_blue_band().key.is_empty(){return Err("context card identity".into())}
+     if !detail.scout_tip.contains("首参杀") || detail.scout_tabs.row_count()<2 {return Err("jungle content".into())}
      capture(w.window(),&dir,"jungle-hover")?;
      w.window().dispatch_event(slint::platform::WindowEvent::PointerExited);
      click("tag-preset",0,"");step=59;
@@ -243,8 +324,11 @@ pub fn exercise(
      w.window().set_size(slint::LogicalSize::new(1372.,818.));
     }
     38=>{
-     tap(w.window(),440.,100.);click("select",1,"");step=1;
+     tap(w.window(),440.,100.);click("select",1,"");step=299;
     }
+    // Let the secondary window handle its first DPI/resize event before
+    // measuring it. Keep the same 409px expectation at every scale.
+    300=>{step=1;}
     2=>{
      if d.get_history().row_count()!=50||!a.window().is_visible(){return Err("profile/selection".into())}
      if !desktop::check_popup(a.window()){return Err("selection topmost".into())}
@@ -288,23 +372,54 @@ pub fn exercise(
     77=>{
      if !d.get_open_options(){return Err("history filters".into())}
      capture(w.window(),&dir,"profile-filters")?;
+     crate::game_clock::inject(&mut state.lock().unwrap(),164);
      tap(w.window(),157.,121.);
      tap(w.window(),430.,378.);
     }
     78=>{
      if d.get_view_mode()!=1||d.get_tips().row_count()<3{return Err("scout entry".into())}
+     let outlook=d.get_outlook();
+     if outlook.row_count()!=12 || d.get_clock_slot()!=0 || !d.get_following()
+       || !outlook.row_data(0).is_some_and(|r|r.mark=="2:00–3:00" && r.sub.contains("首参杀"))
+       || !outlook.row_data(11).is_some_and(|r|r.mark=="13:00–14:00")
+       || !d.get_tips().row_data(0).is_some_and(|r|r.sub.contains("24 野刀") && r.sub.contains("首参杀")){
+         return Err("missing pace or timeline scenarios".into())
+     }
      capture(w.window(),&dir,"jungle")?;
+     {
+      let mut s=state.lock().unwrap();
+      crate::game_clock::inject(&mut s,165);
+      crate::game_clock::inject_context(&mut s,100,crate::context::Signals{
+       level:Some(3),cs:Some(16),kills:Some(0),deaths:Some(0),assists:Some(1),items:Some(2),
+       ka:Some(152),fight:Some(152),last_team:Some(100),cs_change:Some(160),
+       ..Default::default()
+      });
+     }
      tap(w.window(),1046.,466.);
      tap(w.window(),765.,310.);
     }
     79=>{
+     if !d.get_following() || d.get_clock_slot()!=1{return Err("clock not following at 2:45".into())}
+     if !d.get_adjusted() || !d.get_active_band().mid.contains("16 补刀") || !d.get_active_band().end.contains("协同"){return Err("public scoreboard context".into())}
      if d.get_period()!=1||d.get_map_side()!=1{return Err(format!("scout filters {} / {}",d.get_period(),d.get_map_side()).into())}
      capture(w.window(),&dir,"jungle-split")?;
      w.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled{position:slint::LogicalPosition::new(866.,436.),delta_x:0.,delta_y:-580.});
      step=86;
     }
     87=>{
-     capture(w.window(),&dir,"jungle-prompts")?;step=79;
+     capture(w.window(),&dir,"jungle-prompts")?;
+     crate::game_clock::inject(&mut state.lock().unwrap(),285);step=134;
+    }
+    135=>{
+     if d.get_adjusted() || !d.get_profile_band().key.is_empty(){return Err("stale context did not clear".into())}
+     if !d.get_following() || d.get_clock_slot()!=3 || !d.get_outlook().row_data(3).is_some_and(|r|r.sub.contains("新交战")){return Err("new fights at 4:45".into())}
+     capture(w.window(),&dir,"jungle-new-wave")?;
+     crate::game_clock::inject(&mut state.lock().unwrap(),840);
+    }
+    136=>{
+     if d.get_clock_slot()!=12||d.get_following(){return Err("clock after 14:00".into())}
+     log.push_str("clock_rollover=1 history_after_end=1 new_wave=1 context_off=1 context_card=1 context_profile=1 context_fallback=1\n");
+     step=79;
      click("q-panel",0,"");click("q-page",0,"");
      w.window().set_size(slint::LogicalSize::new(890.,610.));
     }
@@ -412,7 +527,7 @@ pub fn exercise(
    }
    Ok(false)
   };
-  match run(){Ok(false)=>{step+=1;return},Ok(true)=>done.set(true),Err(e)=>log.push_str(&format!("failure step={step}: {e}\n"))}
+  match run(){Ok(false)=>{ready=Instant::now()+Duration::from_millis(170);step+=1;return},Ok(true)=>done.set(true),Err(e)=>log.push_str(&format!("failure step={step}: {e}\n"))}
   let _=std::fs::write(dir.join("status.txt"),&log);
   let _=slint::quit_event_loop();
  });

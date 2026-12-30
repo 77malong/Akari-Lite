@@ -22,6 +22,7 @@ use tokio::sync::{Notify, mpsc};
 pub struct Prefs {
     pub card_tags: u32,
     pub all_jungle: bool,
+    pub live_context: bool,
     pub keep_upgrading: bool,
     pub quick: bool,
     pub borders: bool,
@@ -47,6 +48,7 @@ impl Default for Prefs {
         Self {
             card_tags: crate::tags::DEFAULT,
             all_jungle: false,
+            live_context: false,
             keep_upgrading: true,
             quick: false,
             borders: true,
@@ -98,6 +100,7 @@ pub struct State {
     pub demo: bool,
     pub prefs: Prefs,
     pub snap: V,
+    pub clock: crate::game_clock::Clock,
     pub people: Vec<Seat>,
     pub profiles: HashMap<String, Profile>,
     pub champs: BTreeMap<i64, (String, String)>,
@@ -195,6 +198,7 @@ impl State {
             demo,
             prefs,
             snap: json!({"phase":"Offline"}),
+            clock: Default::default(),
             people: vec![],
             profiles: HashMap::new(),
             champs: BTreeMap::new(),
@@ -403,6 +407,7 @@ impl State {
         let force = phase == "EndOfGame" && old != phase;
         let guides = phase == "ChampSelect" && (new || old != phase || qid(&self.snap) != qid(&s));
         self.snap = s;
+        crate::game_clock::sync(self);
         if !self.connected() {
             return;
         }
@@ -416,7 +421,9 @@ impl State {
         if self.now() >= self.meta_at && self.champs.is_empty() {
             self.metadata()
         }
-        for p in self.people.clone() {
+        let mut seats = self.people.clone();
+        seats.sort_by_key(|m| !active_jungler(&self.snap, m));
+        for p in seats {
             let reuse = (playing(self.phase()) || self.phase() == "ChampSelect")
                 && self
                     .profiles
@@ -424,6 +431,8 @@ impl State {
                     .is_some_and(|v| v.loading || v.error.is_empty());
             if force || !reuse {
                 self.load(p.id, p.name, force)
+            } else {
+                self.extend_jungler(&p.id)
             }
             self.icon(p.hero)
         }
@@ -560,15 +569,21 @@ impl State {
             });
         });
         tokio::spawn(async move {
-            let rows = api
-                .read("history", &id)
-                .await
-                .and_then(|v| history(&v, &id));
+            let rows = api.read("history", &id).await.and_then(|v| {
+                let platform = text(&v["platformId"]);
+                let platform = if platform.is_empty() {
+                    text(&v["games"]["games"][0]["platformId"])
+                } else {
+                    platform
+                };
+                history(&v, &id).map(|games| (games, platform.to_owned()))
+            });
             bus.post(move |s| {
                 if let Some(p) = s.profiles.get_mut(&id).filter(|v| v.stamp == stamp) {
                     p.loading = false;
                     match rows {
-                        Ok(games) => {
+                        Ok((games, platform)) => {
+                            p.platform = platform;
                             let heroes: Vec<_> = games.iter().map(|g| g.hero).collect();
                             p.games = games;
                             p.summary = summary(p.games.iter());
@@ -584,6 +599,24 @@ impl State {
             })
         });
     }
+    fn extend_jungler(&mut self, id: &str) {
+        if !self
+            .people
+            .iter()
+            .any(|p| p.id == id && active_jungler(&self.snap, p))
+        {
+            return;
+        }
+        if let Some(p) = self.profiles.get_mut(id)
+            && !p.loading
+            && !p.fetching
+            && !p.auto_deep
+            && p.error.is_empty()
+        {
+            p.auto_deep = true;
+            self.deepen(id, 50)
+        }
+    }
     pub fn deepen(&mut self, id: &str, count: usize) {
         if !self.connected() {
             return;
@@ -594,8 +627,8 @@ impl State {
         if p.fetching || p.loading {
             return;
         }
-        // Cap automatic enrichment at the same 20 recent games as V6. The explicit
-        // 50-game jungle action stays restricted to the player's jungle matches.
+        // Publish the first 20 first. Expand only confirmed live junglers and
+        // explicit detail requests. Reuse already populated rows.
         let live = count == 20 && self.people.iter().any(|m| m.id == id);
         let need_team = self.prefs.card_tags & ((7 << 12) | (1 << 19) | (1 << 15)) != 0;
         let need_early = self.prefs.card_tags & (1 << 10) != 0;
@@ -613,11 +646,17 @@ impl State {
             .cloned()
             .collect();
         if work.is_empty() {
+            if count == 20 {
+                self.extend_jungler(id)
+            } else {
+                self.expand_history(id)
+            }
             return;
         }
         p.fetching = true;
         p.failures = 0;
         let stamp = p.stamp;
+        let platform = p.platform.clone();
         let id = id.to_string();
         let (api, bus) = (self.api.clone(), self.bus.clone());
         tokio::spawn(async move {
@@ -629,6 +668,7 @@ impl State {
                 let mut tasks = tokio::task::JoinSet::new();
                 for mut g in group.iter().cloned() {
                     let a = api.clone();
+                    let region = platform.clone();
                     let player = id.clone();
                     tasks.spawn(async move {
                         if live
@@ -647,19 +687,15 @@ impl State {
                             g.team = full.team;
                         }
                         let mut failed = false;
-                        if g.jungler
-                            || (need_early && g.facts.lanes && !g.facts.enemy_jg.is_empty())
+                        if g.jungler && !g.detailed {
+                            failed = a.analyze(&region, &mut g).await.is_err();
+                        } else if !g.jungler
+                            && need_early
+                            && g.facts.lanes
+                            && !g.facts.enemy_jg.is_empty()
+                            && let Ok(t) = a.time(g.id).await
                         {
-                            if let Ok(t) = a.time(g.id).await {
-                                if g.jungler {
-                                    g.detailed = true;
-                                    g.analysis = analyze_time(&g, &t)
-                                } else {
-                                    crate::facts::timeline(&mut g, &t)
-                                }
-                            } else {
-                                failed = g.jungler
-                            }
+                            crate::facts::timeline(&mut g, &t)
                         }
                         (g, failed)
                     });
@@ -677,8 +713,14 @@ impl State {
                         }
                         p.failures += usize::from(failed);
                     }
+                    if count == 20 {
+                        s.extend_jungler(&id)
+                    } else {
+                        s.expand_history(&id)
+                    }
                 }
-            })
+            });
+            crate::jungle_cache::flush()
         });
     }
     pub fn open_profile(&mut self, id: String) {
@@ -809,6 +851,7 @@ pub fn start(rt: &tokio::runtime::Runtime, demo: bool) -> (Shared, Bus) {
     let shared = state.clone();
     let sender = bus.clone();
     if !demo {
+        rt.spawn(crate::game_clock::watch(state.clone()));
         rt.spawn(client::supervise(link.clone(), refresh.clone()));
         rt.spawn(async move{
     loop{

@@ -1,5 +1,5 @@
 #requires -version 7.0
-param([switch]$SkipBuild,[switch]$Mini)
+param([switch]$SkipBuild,[switch]$Mini,[switch]$NoUpload)
 . "$PSScriptRoot\env.ps1"
 $settings=Get-AkariPackageSettings -Mini:$Mini
 $env:CARGO_TARGET_DIR=$settings.Target
@@ -20,6 +20,9 @@ $dist=Join-Path $staging 'files'
 [void][IO.Directory]::CreateDirectory($staging)
 $files=@('Akari-Native.exe','使用说明.txt','兼容启动.cmd','THIRD-PARTY.txt')
 $sourceExe="$env:CARGO_TARGET_DIR\x86_64-pc-windows-msvc\$($settings.Profile)\akari-native.exe"
+if ((Get-Item -LiteralPath $sourceExe).VersionInfo.FileVersion -cne $settings.Version) {
+    throw 'EXE version differs from Cargo.toml. Rebuild without -SkipBuild.'
+}
 & "$PSScriptRoot\inspect.ps1" $sourceExe
 Copy-Item -LiteralPath $sourceExe -Destination "$dist\Akari-Native.exe"
 $instructions=[IO.File]::ReadAllText("$root\使用说明.txt")
@@ -60,3 +63,11 @@ Get-FileHash -LiteralPath $paths -Algorithm SHA256 | ForEach-Object { $_.Hash.To
 Get-Content -LiteralPath $settings.Checksums
 Get-Item -LiteralPath $paths|Select-Object Name,Length
 Get-ChildItem -LiteralPath $dist -File|Measure-Object -Sum -Property Length|Select-Object Count,Sum
+
+# Keep credentials and deployment settings off Git and out of the package.
+$publishConfig = Join-Path $root 'akari-native.publish.json'
+if (!$NoUpload -and (Test-Path -LiteralPath $publishConfig -PathType Leaf)) {
+    & "$PSScriptRoot\publish.ps1" -Archive $paths[0] -Checksums $settings.Checksums -Config $publishConfig
+} else {
+    Write-Output 'Local package only. Automatic upload disabled or not configured.'
+}

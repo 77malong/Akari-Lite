@@ -56,6 +56,31 @@ pub fn qid(s: &V) -> i64 {
         .as_i64()
         .unwrap_or_else(|| num(&s["queueId"]))
 }
+// Resolve the actual map side; ally/enemy status alone says nothing about it.
+pub fn team_for(s: &V, id: &str) -> i64 {
+    if id.is_empty() {
+        return 0;
+    }
+    for (roster, side) in [
+        (&s["teamOne"], 100),
+        (&s["teamTwo"], 200),
+        (&s["draft"]["myTeam"], 0),
+        (&s["draft"]["theirTeam"], 0),
+    ] {
+        if let Some(p) = arr(roster).iter().find(|p| identity(p) == id) {
+            return [num(&p["teamId"]), num(&p["team"])]
+                .into_iter()
+                .find(|v| matches!(v, 100 | 200))
+                .unwrap_or(side);
+        }
+    }
+    0
+}
+pub fn active_jungler(s: &V, seat: &Seat) -> bool {
+    matches!(text(&s["phase"]), "GameStart" | "InProgress" | "Reconnect")
+        && (matches!(qid(s), 400 | 420 | 430 | 440 | 490) || qid(s) == 0 && s["mode"] == "CLASSIC")
+        && (crate::facts::position(&seat.lane) == 2 || seat.spells.contains(&11))
+}
 pub fn mode(s: &V) -> String {
     let q = qid(s);
     if q > 0 {

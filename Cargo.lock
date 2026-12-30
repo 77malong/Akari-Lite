@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "akari-native"
-version = "0.3.1"
+version = "0.3.7"
 dependencies = [
  "base64 0.22.1",
  "image",

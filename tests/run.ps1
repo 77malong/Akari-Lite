@@ -27,7 +27,9 @@ try {
     [void][IO.Directory]::CreateDirectory($out)
     $options = @('--offline','--locked','--features','small-package','--target','x86_64-pc-windows-msvc','-j','8')
     if ($RefreshReference) {
-        node "$lite\node_modules\tsx\dist\cli.mjs" --tsconfig tests/v6.config.json tests/export-v6.mts
+        $tsx = Join-Path $toolRoot 'node_modules\tsx\dist\cli.mjs'
+        if (!(Test-Path -LiteralPath $tsx -PathType Leaf)) { throw "Missing tsx for V6 reference export: $tsx" }
+        node $tsx --tsconfig tests/v6.config.json tests/export-v6.mts
         if ($LASTEXITCODE) { throw 'Could not refresh the V6 reference' }
     }
     if (-not $UiOnly) {

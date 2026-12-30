@@ -36,7 +36,7 @@ foreach($line in $deps) {
 }
 $builder=[Text.StringBuilder]::new()
 [void]$builder.AppendLine(@'
-Akari Native 0.3.1 / Third-party notices
+Akari Native / Third-party notices
 League Akari / https://github.com/LeagueAkari/LeagueAkari (MIT)
 winer / https://github.com/sunerpy/winer (MIT)
 Slint / https://slint.dev

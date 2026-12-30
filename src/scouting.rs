@@ -1,23 +1,43 @@
-//! Historical jungle behavior. Count matches (never kills) for lane preferences.
-use crate::{Dot, Row, analysis::*};
+//! Aggregate only comparable completed games. Raw counts and weighted ranking
+//! are kept apart so that a single matching game can never become three samples.
+use crate::{
+    Dot, Row,
+    analysis::*,
+    jungle::{Area, area},
+};
+#[path = "forecast.rs"]
+mod forecast;
 pub const LANES: [&str; 3] = ["上路", "中路", "下路"];
+const ROUTES: [&str; 4] = ["上转下", "下转上", "上半区活动", "下半区活动"];
 #[derive(Default)]
 pub struct Scout {
+    pub plan: forecast::Plan,
     pub n: usize,
     pub hits: [usize; 3],
     pub openings: [usize; 3],
     pub first: Vec<i64>,
     pub times: [Vec<i64>; 3],
-    pub objectives: [Vec<i64>; 2],
-    pub paths: [usize; 3],
-    pub paths_n: usize,
-    pub early: [usize; 2],
-    pub measured: [usize; 2],
+    pub objectives: [Vec<i64>; 4],
     pub repeat: [usize; 3],
     pub lanes: [usize; 3],
     pub seen: usize,
+    pub early_first: [usize; 3],
+    pub complete: usize,
+    pub in_period: usize,
+    pub same_hero: usize,
+    pub matched: usize,
+    pub same_side: usize,
+    invaded: usize,
+    opening_times: [Vec<i64>; 3],
+    weights: [usize; 3],
+    start: [usize; 2],
+    start_count: [usize; 2],
+    routes: [usize; 4],
+    route_count: [usize; 4],
+    minute3: [usize; 2],
+    at_three: [usize; 2],
 }
-fn range(t: &[i64]) -> Option<(i64, i64)> {
+pub fn range(t: &[i64]) -> Option<(i64, i64)> {
     if t.len() < 3 {
         return None;
     }
@@ -28,25 +48,6 @@ fn range(t: &[i64]) -> Option<(i64, i64)> {
         times[(3 * (times.len() - 1)).div_ceil(4)],
     ))
 }
-pub(crate) fn window(v: &[i64]) -> String {
-    range(v)
-        .map(|(a, b)| format!("{}–{}", duration(a), duration(b)))
-        .unwrap_or_else(|| "不足 3 场".into())
-}
-fn leader(n: [usize; 3]) -> Option<usize> {
-    let max = *n.iter().max()?;
-    if max < 3 || n.iter().filter(|&&k| k == max).count() != 1 {
-        return None;
-    }
-    n.iter().position(|&k| k == max)
-}
-fn ratio(k: usize, n: usize) -> String {
-    if n == 0 {
-        "暂无".into()
-    } else {
-        format!("{k}/{n} 场")
-    }
-}
 fn span(period: i32) -> (i64, i64) {
     match period {
         1 => (90, 240),
@@ -55,170 +56,274 @@ fn span(period: i32) -> (i64, i64) {
         _ => (90, 840),
     }
 }
-fn region(x: i64, y: i64) -> usize {
-    if (y - x).abs() <= 3500 {
-        1
-    } else if y > x {
-        0
+pub(crate) fn window(v: &[i64]) -> String {
+    range(v)
+        .map(|(a, b)| format!("{}–{}", duration(a), duration(b)))
+        .unwrap_or_else(|| "不足 3 场".into())
+}
+fn ratio(k: usize, n: usize) -> String {
+    if n == 0 {
+        "暂无".into()
     } else {
-        2
+        format!("{k}/{n} 场")
     }
 }
+fn winner<const N: usize>(score: [usize; N], n: [usize; N]) -> Option<usize> {
+    let best = (0..N).max_by_key(|&i| score[i])?;
+    (n[best] >= 3 && (0..N).all(|i| i == best || score[i] * 100 < score[best] * 92)).then_some(best)
+}
+fn patch(v: &str) -> (&str, &str) {
+    let mut parts = v.split('.');
+    (
+        parts.next().unwrap_or_default(),
+        parts.next().unwrap_or_default(),
+    )
+}
 impl Scout {
+    #[cfg(test)]
     pub fn read<'a>(games: impl Iterator<Item = &'a Jungle>, period: i32) -> Self {
         let mut s = Self::default();
-        let (lo, hi) = span(period);
-        for g in games {
-            if g.observed < 3 && g.takedowns.is_empty() {
-                continue;
-            }
-            s.n += 1;
-            let mut visits = [None; 3];
-            let mut three = None;
-            for &(x, y, m) in &g.points {
-                if m == 3 {
-                    three = Some(region(x, y))
-                }
-                let t = 60 * m as i64;
-                if m > 0 && (if period <= 1 { 0 } else { lo }..=hi).contains(&t) {
-                    s.lanes[region(x, y)] += 1;
-                    s.seen += 1;
-                }
-            }
-            if let Some(i) = three {
-                s.paths[i] += 1;
-                s.paths_n += 1;
-            }
-            for i in 0..2 {
-                if g.observed >= 3 + i {
-                    s.measured[i] += 1;
-                    s.early[i] += usize::from(g.early[i] > 0);
-                }
-                if g.time_n[i] > 0 && g.times[i] > 0. {
-                    s.objectives[i].push(g.times[i].round() as i64)
-                }
-            }
-            if let Some(&(t, lane, _, _)) = g.takedowns.iter().min_by_key(|e| e.0) {
-                s.first.push(t);
-                s.openings[lane] += 1;
-            }
-            for &(t, i, _, _) in &g.takedowns {
-                if !(lo..=hi).contains(&t) {
-                    continue;
-                }
-                let (first, last) = visits[i].get_or_insert((t, t));
-                *first = (*first).min(t);
-                *last = (*last).max(t);
-            }
-            for (i, v) in visits.into_iter().enumerate() {
-                if let Some((a, b)) = v {
-                    s.hits[i] += 1;
-                    s.times[i].push(a);
-                    s.repeat[i] += usize::from(b - a >= 60)
-                }
-            }
+        for j in games {
+            s.record(j, period, 1)
         }
         s
     }
+    pub fn context<'a>(
+        games: impl Iterator<Item = &'a Game>,
+        period: i32,
+        hero: i64,
+        side: i64,
+    ) -> Self {
+        let mut s = Self::default();
+        // Newest first. Only the latest *history* patch is known at prediction time.
+        let mut latest = None;
+        for (rank, g) in games.take(crate::depth::LIMIT).enumerate() {
+            let Some(j) = g.analysis.as_ref().filter(|j| j.covers(4)) else {
+                continue;
+            };
+            let h = hero > 0 && g.hero == hero;
+            s.plan.record(j, h, g.team, side);
+            let b = side > 0 && g.team == side;
+            s.same_hero += usize::from(h);
+            s.same_side += usize::from(b);
+            s.matched += usize::from(h && b);
+            let ver = patch(&g.version);
+            let newest = *latest.get_or_insert(ver);
+            let recent = if newest == ver {
+                4
+            } else if newest.0 == ver.0 {
+                3
+            } else {
+                2
+            };
+            // Same weights as 0.3.2 for the original 50 rows. Then decay
+            // continuously instead of subtracting a rank of 100+ from 100.
+            let rank = rank.max(g.history_rank);
+            let age = if rank < 50 { 100 - rank } else { 2500 / rank };
+            let weight =
+                recent * age * (4 + 2 * usize::from(h) + usize::from(b) + 2 * usize::from(h && b));
+            s.record(j, period, weight);
+        }
+        s
+    }
+    fn record(&mut self, g: &Jungle, period: i32, w: usize) {
+        if !g.covers(4) {
+            return;
+        }
+        self.n += 1;
+        self.invaded += usize::from(g.invade != [0, 0]);
+        let (lo, hi) = span(period);
+        if let Some(i) = g.opening {
+            self.start[i] += w;
+            self.start_count[i] += 1
+        }
+        for i in 0..4 {
+            if g.routes[i] > 0 {
+                self.routes[i] += w;
+                self.route_count[i] += 1
+            }
+            if g.time_n[i] > 0 && g.times[i] > 0. {
+                self.objectives[i].push(g.times[i].round() as i64)
+            }
+        }
+        let first = g.takedowns.iter().min_by_key(|e| e.0);
+        if let Some(&(sec, i, ..)) = first
+            && sec <= 240
+        {
+            self.early_first[i] += 1
+        }
+        if g.covers(14) {
+            self.complete += 1;
+            if let Some(&(t, i, ..)) = first {
+                self.first.push(t);
+                self.openings[i] += 1;
+                self.weights[i] += w;
+                self.opening_times[i].push(t);
+            }
+        }
+        for &(x, y, m) in &g.points {
+            if m == 3 && !matches!(area(x, y), Area::Base | Area::Other | Area::Lane(1)) {
+                let i = usize::from(x > y);
+                self.minute3[i] += w;
+                self.at_three[i] += 1
+            }
+        }
+        if !g.covers((hi / 60) as usize) {
+            return;
+        }
+        self.in_period += 1;
+        for &(x, y, m) in &g.points {
+            if m == 0 || !(if period <= 1 { 0 } else { lo }..=hi).contains(&(m as i64 * 60)) {
+                continue;
+            }
+            match area(x, y) {
+                Area::Base | Area::Other => continue,
+                Area::Lane(i) => self.lanes[i] += 1,
+                _ => {}
+            }
+            self.seen += 1;
+        }
+        for i in 0..3 {
+            let mut ts = g
+                .takedowns
+                .iter()
+                .filter(|&&(t, l, ..)| l == i && (lo..=hi).contains(&t))
+                .map(|e| e.0);
+            let Some(a) = ts.clone().min() else { continue };
+            self.hits[i] += 1;
+            self.times[i].push(a);
+            // A second kill alone could be a double kill or a long fight.
+            if ts.any(|b| {
+                b - a >= 60
+                    && g.points.iter().any(|&(x, y, m)| {
+                        let t = m as i64 * 60;
+                        m > 0
+                            && a < t
+                            && t < b
+                            && !matches!(area(x, y), Area::Other)
+                            && area(x, y) != Area::Lane(i)
+                    })
+            }) {
+                self.repeat[i] += 1
+            }
+        }
+    }
+    pub fn lead(&self) -> Option<usize> {
+        winner(self.weights, self.openings)
+    }
+    pub fn opening(&self) -> Option<usize> {
+        winner(self.start, self.start_count)
+    }
+    pub fn third_minute(&self) -> Option<usize> {
+        winner(self.minute3, self.at_three)
+    }
+    pub fn route(&self) -> Option<usize> {
+        winner(self.routes, self.route_count)
+    }
+    pub fn forecast(&self) -> Option<(usize, i64, i64)> {
+        let i = self.lead()?;
+        let (a, b) = range(&self.opening_times[i])?;
+        Some((i, a, b))
+    }
+    pub fn route_text(&self) -> String {
+        let start = self
+            .opening()
+            .map(|i| ["上半区起步", "下半区起步"][i])
+            .unwrap_or("起点分散");
+        let n = self.route_count.iter().sum();
+        if let Some(i) = self.route() {
+            format!("{start} · {} {}", ROUTES[i], ratio(self.route_count[i], n))
+        } else {
+            format!("{start} · 路线分散，{} 场可辨", n)
+        }
+    }
     pub fn short(&self) -> (String, String) {
-        let Some((a, b)) = range(&self.first) else {
+        if let Some(outlook) = self.plan.short() {
+            return outlook;
+        }
+        // The old quartiles describe observed timings only. Never present
+        // them as the new, fixed-width timed guess.
+        if let Some((i, a, b)) = self.forecast() {
             return (
-                format!("打野分析  ·  {} 场", self.n),
-                format!("参杀 {} 场 · 暂不估时", self.first.len()),
-            );
-        };
-        let first = leader(self.openings)
-            .map(|i| {
                 format!(
-                    "首参杀偏{}  {}/{}",
-                    LANES[i],
-                    self.openings[i],
-                    self.first.len()
-                )
-            })
-            .unwrap_or_else(|| format!("参杀分散  ·  {} 场", self.first.len()));
+                    "历史{} {}/{}",
+                    LANES[i], self.openings[i], self.complete
+                ),
+                format!("{}–{} · 历史区间", duration(a), duration(b)),
+            );
+        }
+        let lead = if self.first.len() < 3 {
+            "样本不足"
+        } else {
+            "分路分散"
+        };
         (
-            first,
-            format!(
-                "{}–{}   {} 做眼",
-                duration(a),
-                duration(b),
-                duration(a - 30)
-            ),
+            format!("首参杀 · {lead}"),
+            format!("{} 场有记录 · 暂不估时", self.first.len()),
+        )
+    }
+    fn four(&self) -> String {
+        let [a, b, c] = self.early_first;
+        format!(
+            "4 分前首参杀  上 {a}  中 {b}  下 {c}  未记录 {}",
+            self.n - a - b - c
+        )
+    }
+    fn split(&self) -> String {
+        let [a, b, c] = self.openings;
+        format!(
+            "14 分前首参杀  上 {a}  中 {b}  下 {c}  未记录 {}",
+            self.complete - self.first.len()
         )
     }
     pub fn brief(&self, j: &Jungle, enemy: bool, role: i32) -> String {
-        let mut lines = vec![format!(
-            "{}打野  ·  近 {} 场有效时间线",
-            if enemy { "对方" } else { "我方" },
-            self.n
-        )];
-        if let Some((a, b)) = range(&self.first) {
+        let invade = ratio(self.invaded, j.trackable as usize);
+        let mut lines = vec![
+            format!(
+                "{} · {} 场  同英雄 {}  同阵营 {}  两者相同 {}",
+                if enemy { "对方" } else { "我方" },
+                self.n,
+                self.same_hero,
+                self.same_side,
+                self.matched
+            ),
+            format!("首轮 {}  ·  入侵迹象 {}", self.route_text(), invade),
+            self.plan.headline(),
+            self.plan.phases(),
+            self.four(),
+            self.split(),
+        ];
+        let mine = match role {
+            1 => Some(0),
+            3 => Some(1),
+            4 | 5 => Some(2),
+            _ => None,
+        };
+        if let Some(i) = mine {
             lines.push(format!(
-                "首次线上参杀  {}–{}  ·  {} 场",
-                duration(a),
-                duration(b),
-                self.first.len()
-            ));
-            lines.push(format!(
-                "首次参杀在上路 {} 场    中路 {} 场    下路 {} 场",
-                self.openings[0], self.openings[1], self.openings[2]
-            ));
-            let lane = match role {
-                1 => Some(0),
-                3 => Some(1),
-                4 | 5 => Some(2),
-                _ => None,
-            };
-            let target = lane.or_else(|| leader(self.openings));
-            if let Some(i) = target {
-                let where_at = ["上河道与三角草", "河道两侧草丛", "下河道与三角草"][i];
-                let plan = if !enemy {
-                    "留控制，兵线别推得太深"
-                } else if role == 2 {
-                    "观察线权，准备反蹲"
-                } else {
-                    "补眼后靠有视野的一侧补刀"
-                };
-                let warn = range(&self.times[i]).map_or(a, |(lo, _)| lo);
-                lines.push(format!(
-                    "{}有参杀 {}。{} 前留意{}，{}。",
-                    LANES[i],
-                    ratio(self.hits[i], self.n),
-                    duration(warn.min(a) - 30),
-                    where_at,
-                    plan
-                ));
-            } else {
-                lines.push("首抓较分散。观察压线最深的一路，优先照看无闪现的队友。".into())
-            }
+                "{}首次参杀 {} · {}",
+                LANES[i],
+                ratio(self.hits[i], self.in_period),
+                window(&self.times[i])
+            ))
         } else {
             lines.push(format!(
-                "线上首次参杀仅 {} 场，暂不估时。",
-                self.first.len()
+                "4 分前野河交手 {} 场 · 同路再现 {} 次",
+                j.contests,
+                self.repeat.iter().sum::<usize>()
             ))
         }
-        for (i, title) in ["小龙", "巢虫"].into_iter().enumerate() {
-            if let Some((lo, hi)) = range(&self.objectives[i]) {
-                lines.push(format!(
-                    "{}  {}–{}  ·  {} 场，{} 前看河道",
-                    title,
-                    duration(lo),
-                    duration(hi),
-                    self.objectives[i].len(),
-                    duration((lo - 40).max(0))
-                ))
-            }
-        }
-        if j.total > 0 {
-            lines.push(format!(
-                "首龙 {}/{} 场  ·  点击小地图查看分路和开野",
-                j.first, j.total
-            ))
-        }
+        lines.push(format!(
+            "本队首龙 {} · 首次拿龙 {}",
+            ratio(j.first as usize, j.total as usize),
+            window(&self.objectives[0])
+        ));
         lines.join("\n")
     }
     pub fn tips(&self, j: &Jungle) -> Vec<Row> {
+        if self.n == 0 {
+            return vec![];
+        }
         let mut rows = vec![];
         let mut add = |title: &str, sub: String, mid: String| {
             rows.push(Row {
@@ -228,116 +333,92 @@ impl Scout {
                 ..Default::default()
             })
         };
-        if self.n == 0 {
-            return rows;
-        }
-        if let Some((start, end)) = range(&self.first) {
-            let (target, advice) = if let Some(i) = leader(self.openings) {
-                (
-                    format!("{}先防", LANES[i]),
+        add(
+            "首次参杀",
+            self.plan.headline(),
+            self.plan.phases(),
+        );
+        self.plan.details(&mut add);
+        add("首参杀分布", self.four(), self.split());
+        let third = self.third_minute().map_or("分散", |i| ["偏上", "偏下"][i]);
+        add(
+            "首轮路线",
+            format!("{} · 3 分钟{third}", self.route_text()),
+            format!(
+                "上转下 {} 场 · 下转上 {} 场 · 同侧上 {} 场 · 同侧下 {} 场。结合前 4 分钟的位置和发育。",
+                j.routes[0], j.routes[1], j.routes[2], j.routes[3]
+            ),
+        );
+        add(
+            "入侵迹象",
+            format!(
+                "对方上野区 {} 场 · 对方下野区 {} 场 · 有效 {} 场",
+                j.invade[0], j.invade[1], j.trackable
+            ),
+            format!(
+                "前 4 分钟有野区或河道参杀 {} 场。仅凭位置无法确定是否抢到野怪。",
+                j.contests
+            ),
+        );
+        let with_damage = if j.contact > 0 {
+            format!("另有 {} 场记录到对英雄伤害，但没有参杀。", j.contact)
+        } else {
+            "未记录参杀时，无法确认是否有过抓人尝试。".into()
+        };
+        add(
+            "早期交手",
+            format!(
+                "3 分前参杀 {} 场 · 3 至 4 分参杀 {} 场",
+                j.early[0], j.early[1]
+            ),
+            with_damage,
+        );
+        for i in 0..3 {
+            let t = &self.times[i];
+            let note = if let Some((a, b)) = range(t) {
+                if b - a > 240 {
+                    "时段分散，结合兵线和实际视野判断。".into()
+                } else {
                     format!(
-                        "{}场先在{}参杀。{} 前补{}视野，没看到对方时别压过河。",
-                        self.openings[i],
-                        LANES[i],
-                        duration(start - 30),
-                        ["上河道", "两侧河道", "下河道"][i]
-                    ),
-                )
+                        "{} 以前留意{}，实际到线可能更早。",
+                        duration(a),
+                        ["上河道与三角草", "中路两侧河道", "下河道与三角草"][i]
+                    )
+                }
             } else {
-                (
-                    "分路分散".to_string(),
-                    format!(
-                        "{} 前补河道视野。先看哪条线压得深，再决定支援方向。",
-                        duration(start - 30)
-                    ),
-                )
+                "该路样本较少，暂不给出时间。".into()
             };
             add(
-                "首次参杀",
+                LANES[i],
                 format!(
-                    "{}–{}  ·  {}  ·  {}",
-                    duration(start),
-                    duration(end),
-                    target,
-                    ratio(self.first.len(), self.n)
+                    "有参杀 {} · 该路首次 {} · 离开后再参杀 {} 场",
+                    ratio(self.hits[i], self.in_period),
+                    window(t),
+                    self.repeat[i]
                 ),
-                advice,
-            )
-        } else {
-            add(
-                "首次参杀",
-                format!("有记录 {}  ·  暂不估时", ratio(self.first.len(), self.n)),
-                "线上参杀不足 3 场。先看双方推线情况，再决定河道眼位。".into(),
+                note,
             )
         }
-        let early = self.measured[0] >= 3 && self.early[0] * 3 >= self.measured[0];
-        add(
-            "前期接触",
-            format!(
-                "3 分钟前 {}  ·  3–4 分钟 {}",
-                ratio(self.early[0], self.measured[0]),
-                ratio(self.early[1], self.measured[1])
-            ),
-            if early {
-                "早期交手较多。第三波线前留位移，先确认河道再换血。"
-            } else {
-                "3–4 分钟留意河道入口。伤害或参杀记录也可能来自野区交手。"
-            }
-            .into(),
-        );
-        if let Some(i) = leader(self.paths) {
-            add(
-                "刷野动向",
-                format!(
-                    "3 分钟在{}  ·  {}",
-                    ["上半区", "中部", "下半区"][i],
-                    ratio(self.paths[i], self.paths_n)
-                ),
-                [
-                    "上路和中路先看上河道。下半区没视野时仍要防绕后。",
-                    "中路两侧草先探一侧，靠有视野的一边补刀。",
-                    "下路留意三角草和河道口，中路靠有视野的一侧。",
-                ][i]
-                    .into(),
-            )
-        }
-        if let Some(i) = leader(self.repeat) {
-            add(
-                "重复施压",
-                format!(
-                    "{}两次参杀间隔至少 1 分钟  ·  {}",
-                    LANES[i],
-                    ratio(self.repeat[i], self.n)
-                ),
-                "交闪后别马上推回去，先补绕后眼。多次参杀不一定代表多次到访。".into(),
-            )
-        }
-        for i in 0..2 {
+        for (i, name) in ["小龙", "巢虫", "先锋", "大龙"].into_iter().enumerate() {
             let t = &self.objectives[i];
-            let first = if i == 0 && j.total > 0 {
-                format!("  ·  首龙 {}/{} 场", j.first, j.total)
+            let extra = if i == 0 {
+                format!(" · 首龙 {}", ratio(j.first as usize, j.total as usize))
             } else {
                 String::new()
             };
-            let action = if let Some((a, _)) = range(t) {
-                format!(
-                    "{} 前看{}线权，提前排河道眼，别单人进黑区。",
-                    duration((a - 40).max(0)),
-                    if i == 0 { "中下" } else { "中上" }
-                )
-            } else {
-                "样本不足 3 场，先根据线权和对方露头位置判断。".to_string()
-            };
             add(
-                ["小龙", "巢虫"][i],
+                name,
                 format!(
-                    "{}  ·  本队拿到 {}{}",
+                    "本队首次拿到 {} · {}{}",
                     window(t),
                     ratio(t.len(), self.n),
-                    first
+                    extra
                 ),
-                action,
-            );
+                format!(
+                    "其中 {} 场明确记录打野击杀或助攻。资源归队不代表打野在场。",
+                    j.joined[i]
+                ),
+            )
         }
         rows
     }
@@ -345,7 +426,7 @@ impl Scout {
         (0..3)
             .map(|i| Row {
                 title: LANES[i].into(),
-                sub: ratio(self.hits[i], self.n).into(),
+                sub: ratio(self.hits[i], self.in_period).into(),
                 id: self.openings[i] as i32,
                 mid: window(&self.times[i]).into(),
                 end: if self.seen > 0 {
@@ -354,8 +435,8 @@ impl Scout {
                     "—".into()
                 }
                 .into(),
-                rate: (self.hits[i] * 100 / self.n.max(1)) as i32,
-                on: leader(self.hits) == Some(i),
+                rate: (self.hits[i] * 100 / self.in_period.max(1)) as i32,
+                on: winner(self.hits, self.hits) == Some(i),
                 ..Default::default()
             })
             .collect()
@@ -382,4 +463,16 @@ pub fn points(j: &Jungle, period: i32) -> Vec<Dot> {
         )
         .take(1200)
         .collect()
+}
+pub fn period_map<'a>(games: impl Iterator<Item = &'a Game>, period: i32) -> Vec<Dot> {
+    let minute = (span(period).1 / 60) as usize;
+    let mut out = Vec::new();
+    for j in games
+        .filter_map(|g| g.analysis.as_ref())
+        .filter(|j| j.covers(minute))
+    {
+        out.extend(points(j, period));
+    }
+    out.truncate(1200);
+    out
 }

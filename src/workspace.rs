@@ -179,6 +179,13 @@ impl State {
             }
             "desk-name" => self.prefs.title_mode = i.clamp(0, 2),
             "desk-only" => self.prefs.hero_only = !self.prefs.hero_only,
+            "desk-clear-jungle" => {
+                self.tip(if crate::jungle_cache::clear() {
+                    "打野缓存已清空，本次运行不再写入"
+                } else {
+                    "清空失败，请检查目录权限"
+                });
+            }
             "desk-clear" => {
                 self.desk.pins.clear();
                 self.study.recent.clear();
@@ -248,6 +255,10 @@ impl State {
                     "usage" => p.usage = !p.usage,
                     "borders" => p.borders = !p.borders,
                     "jungle" => p.all_jungle = !p.all_jungle,
+                    "live-context" => {
+                        p.live_context = !p.live_context;
+                        crate::game_clock::sync(self);
+                    }
                     "upgrade" => p.keep_upgrading = !p.keep_upgrading,
                     "quick" => p.quick = !p.quick,
                     _ => (),
@@ -272,6 +283,7 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
     d.set_show_usage(p.usage);
     d.set_show_border(p.borders);
     d.set_all_jungle(p.all_jungle);
+    d.set_live_context(p.live_context);
     d.set_delay(p.delay as i32);
     d.set_list_on(p.wish_on);
     d.set_upgrade(p.keep_upgrading);

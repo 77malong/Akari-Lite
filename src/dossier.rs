@@ -548,6 +548,8 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
     );
     d.set_profile_key(s.focus.as_str().into());
     let Some(p) = s.profiles.get(&s.focus) else {
+        d.set_j_follows(false);
+        d.set_outlook(ModelRc::default());
         d.set_profile("".into());
         d.set_history(ModelRc::default());
         d.set_matches(ModelRc::default());
@@ -719,7 +721,11 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
         };
         let mut rows = vec![code(0, "全部英雄".into(), current == 0)];
         let mut heroes = std::collections::BTreeMap::new();
-        for g in &p.games {
+        for g in p
+            .games
+            .iter()
+            .chain(p.depth.older.iter().filter(|_| jungle))
+        {
             if !jungle || g.jungler {
                 *heroes.entry(g.hero).or_insert(0) += 1
             }
@@ -897,13 +903,24 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
         detail(s, d, imgs, g, &s.focus)
     }
     let selection = || {
-        p.games.iter().filter(|g| {
+        p.scouting().filter(|g| {
             (s.jungle_hero == 0 || g.hero == s.jungle_hero)
                 && (q.side == 0 || g.team == q.side as i64 * 100)
         })
     };
     let j = Jungle::aggregate(selection());
-    let scout = Scout::read(selection().filter_map(|g| g.analysis.as_ref()), q.period);
+    let current = s.people.iter().find(|v| v.id == s.focus);
+    let hero = if s.jungle_hero > 0 {
+        s.jungle_hero
+    } else {
+        current.map_or(0, |v| v.hero)
+    };
+    let side = if q.side > 0 {
+        q.side as i64 * 100
+    } else {
+        crate::gameplay::team_for(&s.snap, &s.focus)
+    };
+    let scout = Scout::context(selection(), q.period, hero, side);
     let (call, hint) = scout.short();
     d.set_j_summary(call.into());
     d.set_j_call(hint.into());
@@ -912,22 +929,24 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
     } else {
         "全部英雄".into()
     });
-    d.set_j_status(
-        format!(
-            "{} 场有效样本  ·  时间线 {}/{}  ·  失败 {}",
-            scout.n,
-            p.details(),
-            p.eligible(),
-            p.failures
-        )
-        .into(),
-    );
+    let scanned = p.depth.scanned.max(p.games.len());
+    let failures = p.failures + p.depth.failures;
+    let mut status = format!("已查 {scanned} 场  ·  有效 {} 场", scout.n);
+    if hero > 0 {
+        status.push_str(&format!("  ·  同英雄 {} 场", scout.same_hero))
+    }
+    if p.depth.unavailable {
+        status.push_str("  ·  扩展中断")
+    } else if failures > 0 {
+        status.push_str(&format!("  ·  缺失 {failures}"))
+    }
+    d.set_j_status(status.into());
     d.set_j_news(
         if scout.n == 0 {
             if p.fetching {
                 "正在读取打野时间线…"
             } else if p.eligible() == 0 {
-                "近 50 场没有可分析的峡谷打野对局"
+                "已读取的战绩中没有可分析的峡谷打野对局"
             } else {
                 "当前条件下没有可用时间线"
             }
@@ -954,22 +973,42 @@ pub fn render(d: &Data<'_>, s: &State, imgs: &Images) {
     } else {
         "暂无有效样本".into()
     });
+    let extend = !p.private
+        && p.games.len() == 50
+        && (p.depth.focus != Some(s.depth_hero(&s.focus))
+            || p.depth.unavailable
+            || p.depth.failures > 0);
+    let incomplete = p.details() < p.eligible();
     d.set_deep_label(
         if p.loading || p.fetching {
             "分析中…"
+        } else if extend {
+            if p.depth.unavailable || p.depth.failures > 0 {
+                "重试扩展"
+            } else {
+                "深入分析"
+            }
         } else if p.eligible() == 0 {
             "无打野局"
         } else if p.details() == p.eligible() {
             "已补齐"
         } else {
-            "补齐至 50 场"
+            "补查时间线"
         }
         .into(),
     );
-    d.set_can_deep(!p.loading && !p.fetching && p.details() < p.eligible() && !s.is_demo());
-    model(d.get_points(), crate::scouting::points(&j, q.period), |v| {
-        d.set_points(v)
-    });
+    d.set_can_deep(!p.loading && !p.fetching && (extend || incomplete) && !s.is_demo());
+    model(
+        d.get_points(),
+        crate::scouting::period_map(selection(), q.period),
+        |v| d.set_points(v),
+    );
     model(d.get_tips(), scout.tips(&j), |v| d.set_tips(v));
+    d.set_j_follows(current.is_some_and(|v| {
+        crate::gameplay::active_jungler(&s.snap, v)
+            && (s.jungle_hero == 0 || s.jungle_hero == v.hero)
+            && (q.side == 0 || side == crate::gameplay::team_for(&s.snap, &s.focus))
+    }));
+    model(d.get_outlook(), scout.plan.bands(), |v| d.set_outlook(v));
     model(d.get_lanes(), scout.by_lane(), |v| d.set_lanes(v));
 }

@@ -1,1 +1,1 @@
-{"compilerOptions":{"baseUrl":"..","paths":{"@shared/*":["../源码/src/shared/*"]}}}
+{"compilerOptions":{"baseUrl":"..","paths":{"@shared/*":["../参考资料/V6/源码/src/shared/*"]}}}

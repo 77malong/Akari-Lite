@@ -22,6 +22,22 @@ const TOPICS: &[&str] = &[FLOW, PHASE, SELECT, ME, LOBBY, PICKS, READY];
 #[derive(Default)]
 pub struct Link(RwLock<(u32, Option<Lcu>, bool)>);
 impl Link {
+    pub(crate) fn active(&self, key: u32) -> bool {
+        let state = self.0.read().unwrap();
+        state.0 == key && state.1.is_some()
+    }
+    #[cfg(test)]
+    pub fn local_test(c: Lcu) -> Self {
+        Self(RwLock::new((1, Some(c), false)))
+    }
+    pub async fn archive(&self, key: u32, platform: &str) -> Option<crate::archive::Archive> {
+        let client = self.client(key).ok()?;
+        let archive = crate::archive::Archive::open(&client, platform)
+            .await
+            .ok()?;
+        self.client(key).ok()?;
+        Some(archive)
+    }
     fn client(&self, key: u32) -> Result<Lcu, String> {
         let lock = self.0.read().unwrap();
         if key == lock.0
@@ -103,6 +119,7 @@ fn players(arr: &Value) -> Value {
                         "puuid",
                         "cellId",
                         "team",
+                        "teamId",
                         "championId",
                         "championPickIntent",
                         "spell1Id",
@@ -138,6 +155,7 @@ fn account(p: &Value) -> Value {
             "profileIconId",
             "summonerId",
             "region",
+            "privacy",
         ],
     )
 }

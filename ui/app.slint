@@ -2,11 +2,12 @@ import {Crest} from "crests.slint";
 import {ScrollView,ListView,LineEdit,TextEdit,AboutSlint,Palette} from "std-widgets.slint";
 export struct Row {champion:string,offset:int,slot:int,length:int,tier:int,role:int,rate:int,wr:string,kda:string,score:string,hot:string,rank-name:string,jg:bool,mark:string,key:string, title:string, sub:string, mid:string, end:string, id:int, pic:image, alt:image, on:bool, ok:bool, side:bool}
 export struct Dot {u:float,v:float,kill:bool}
+export struct Band {key:string, title:string, sub:string, mark:string, mid:string, end:string, hot:string, start:int, lane:int, alternative:int, probability:float, intent:float, strong:bool}
 export struct Chip {kind:int,title:string,tip:string,extra:string,wide:int,left:int,line:int,tone:color,dark:bool}
 export struct Player {
  info:Row, tag:string, level:string, flex:string, flex-tier:int,
  revision:string, games:[Row], heroes:[Row], badges:[Chip], lines:int,
- heat:[Dot], scout-tabs:[Row], scout-tip:string, map-title:string, zones:string, party:color, grouped:bool, note:string, mine:bool,
+ heat:[Dot], scout-tabs:[Row], bands:[Band], scout-tip:string, map-title:string, zones:string, party:color, grouped:bool, note:string, mine:bool,
  win-tip:string,kda-tip:string,lane-tip:string,win-tone:int,kda-tone:int, lanes:[int],
  scores:[Row], flash-d:int,flash-f:int,met:[Row]
 }
@@ -35,6 +36,24 @@ export global Data {
     in-out property <[Row]> j-heroes;
     in-out property <[Row]> lanes;
     in-out property <[Row]> tips;
+    in-out property <[Band]> outlook;
+    in-out property <bool> live-context;
+    in-out property <Band> blue-band;
+    in-out property <Band> red-band;
+    in-out property <Band> profile-band;
+    pure public function current-band(p:Player) -> Band {
+        if (Data.live-context && p.info.key!="") {
+            if (Data.blue-band.key==p.info.key) { return Data.blue-band; }
+            if (Data.red-band.key==p.info.key) { return Data.red-band; }
+        }
+        return p.bands[max(0,Data.clock-slot)];
+    }
+    out property<bool> adjusted:following && live-context && profile-band.key!="" && profile-key==profile-band.key;
+    out property<Band> active-band:adjusted?profile-band:outlook[max(0,clock-slot)];
+    in-out property <int> clock-slot:-1;
+    in-out property <string> clock-time;
+    in-out property <bool> j-follows;
+    out property <bool> following:j-follows && clock-slot>=0 && clock-slot<outlook.length;
     in-out property <[Row]> events;
     in-out property <[Battle]> matches;
     in-out property <[Battle]> members;
@@ -217,7 +236,7 @@ component Setting inherits Rectangle{
  in property<bool> list-mode;in property<bool> extra;in property <string> title;in property <string> key;in property <bool> on;in property <string> value;
  height:47px;
  Label{x:2px;width:parent.width - (root.value==""?52px:126px);text:root.title;color:#efeff2;}
- if value=="":Toggle{x:parent.width - 40px;y:16px;on:root.on;}
+ if value=="":Toggle{x:parent.width - 40px;y:(parent.height - self.height)/2;on:root.on;}
  if value!="":Label{x:parent.width - 126px;width:120px;color:#58e5ce;text:root.value;horizontal-alignment:right;}
  Rectangle{height:1px;y:parent.height - 1px;background:#424245;}
  TouchArea{mouse-cursor:pointer;clicked=>{Data.act(root.list-mode?"list":root.extra?"desk-option":root.value==""?"toggle":"delay",0,root.key);}}
@@ -338,8 +357,12 @@ component PlayerCard inherits Rectangle{
     for pt in p.heat:Rectangle{x:pt.u*parent.width - self.width/2;y:pt.v*parent.height - self.height/2;
      width:pt.kill?7px:5px;height:self.width;border-radius:4px;background:pt.kill?#ff9532ca:#ffed688c;}
    }
-   Label{x:parent.height + 9px;y:parent.height/2 - 17px;height:18px;font-size:12px;text:p.map-title;}
-   Small{x:parent.height + 9px;y:parent.height/2;height:17px;font-size:11px;color:#c4c4cd;text:p.zones;}
+   private property<bool> clocked:Data.clock-slot>=0&&Data.clock-slot<p.bands.length;
+   private property<bool> expired:Data.clock-slot==12&&p.bands.length>0;
+   Label{x:parent.height + 9px;y:parent.height/2 - 17px;width:parent.width - self.x - 17px;height:18px;font-size:12px;
+     color:parent.clocked?#7fe3cf:#efeff2;text:parent.clocked?Data.current-band(p).title:parent.expired?"前 14 分钟结束":p.map-title;}
+   Small{x:parent.height + 9px;y:parent.height/2;width:parent.width - self.x - 17px;height:17px;font-size:11px;color:#c4c4cd;
+     text:parent.clocked?Data.current-band(p).sub:parent.expired?"点击查看历史":p.zones;}
    Label{x:parent.width - 17px;width:14px;font-size:16px;color:#aaaaaf;text:"›";}
    map-hover:=Inspect{kind:50;owner:r.slot;description:p.scout-tip;mouse-cursor:pointer;clicked=>{Data.act("scout",0,r.key);}}
  }
@@ -418,7 +441,7 @@ component TagPopover inherits Rectangle {
  private property <bool> score:Data.popup-kind==8||Data.popup-kind==20;
 
  width:meet?612px:Data.popup-kind==50?438px:score||flash?290px:Data.popup-kind==16?309px:263px;
- height:Data.popup-kind==50?309px:meet?94px+min(p.met.length,7)*35px:flash?194px:score?335px:min(290px,body.preferred-height + 24px);
+ height:Data.popup-kind==50?333px:meet?94px+min(p.met.length,7)*35px:flash?194px:score?335px:min(290px,body.preferred-height + 24px);
  x:clamp(Data.popup-x - self.width/2,6px,screen-w - self.width - 6px);
  y:Data.popup-y>self.height + 12px ? Data.popup-y - self.height - 7px : min(screen-h - self.height - 8px,Data.popup-y + (Data.popup-kind==50?53px:22px));
  background:#2d2d30;border-color:#454549;border-width:1px;border-radius:6px;
@@ -429,15 +452,16 @@ component TagPopover inherits Rectangle {
    private property<int> idx;
    private property<Row> item:p.scout-tabs[min(idx,p.scout-tabs.length - 1)];
    H{x:16px;y:9px;height:28px;text:"打野偏好";font-size:14px;}
+   if Data.clock-slot>=0&&Data.clock-slot<p.bands.length&&scout-preview.idx==0:Small{x:99px;y:11px;width:220px;height:24px;color:#72e6cc;text:Data.clock-time+"  ·  "+Data.current-band(p).title;}
    Cell{x:326px;y:8px;width:98px;label:"深度分析 ›";clicked=>{Data.act("scout",item.id,p.info.key);Data.dismiss();}}
    ScrollView{x:12px;y:43px;width:414px;height:34px;content-height:30px;content-width:p.scout-tabs.length*94px;
      for hero[i] in p.scout-tabs:Cell{x:94px*i;y:0px;width:91px;label:hero.title;selected:i==scout-preview.idx;line:true;clicked=>{scout-preview.idx=i;}}
    }
-   Text{x:16px;y:84px;width:406px;height:125px;wrap:word-wrap;font-size:12px;color:#efeff2;overflow:elide;text:item.sub;}
-   Rectangle{x:15px;y:207px;width:408px;height:1px;background:#ffffff20;}
-   Small{x:16px;y:211px;width:405px;height:24px;color:#9bc5ff;text:item.mid;}
-   Small{x:16px;y:236px;width:405px;height:24px;color:#ffa7a7;text:item.end;}
-   Small{x:16px;y:272px;width:405px;height:24px;color:#9e9fa8;text:"按 1 分钟位置推测开野。场次仅统计有记录的样本。";}
+   Text{x:16px;y:82px;width:406px;height:147px;wrap:word-wrap;font-size:12px;color:#efeff2;overflow:elide;text:item.sub;}
+   Rectangle{x:15px;y:231px;width:408px;height:1px;background:#ffffff20;}
+   Small{x:16px;y:235px;width:405px;height:24px;color:#9bc5ff;text:item.mid;}
+   Small{x:16px;y:260px;width:405px;height:24px;color:#ffa7a7;text:item.end;}
+   Small{x:16px;y:296px;width:405px;height:24px;color:#b8bdc6;text:Data.clock-slot>=0&&Data.clock-slot<p.bands.length&&scout-preview.idx==0?Data.current-band(p).sub+"   "+Data.current-band(p).mid:"历史推算 · 24 野刀仅作进度参考，首次参杀可能早于刷完。";}
  }
  if root.flash:flash-box:=Rectangle{
    private property <int> count:max(1,p.flash-d + p.flash-f);
@@ -596,8 +620,8 @@ component Live inherits Rectangle{
   content-width:self.width;
   private property <int> cols:max(2,min(5,floor((self.width - 28px)/226px)));
   private property <length> cw:min(240px,(self.width - 28px)/self.cols - 4px);
-  private property <bool> single:Data.allies==0 || Data.players.length==Data.allies;
-  private property <length> ch:self.cols<5?339px:self.single?max(339px,self.height - 60px):max(235px,(self.height - 48px)/2 - 28px);
+  // Reserve the second row while the other team is still unknown.
+  private property <length> ch:self.cols<5?339px:max(235px,(self.height - 48px)/2 - 28px);
   VerticalLayout{padding-top:16px;padding-bottom:16px;alignment:start;spacing:16px;
    if Data.allies>0:Rectangle{height:blue.height;
      blue:=Team{count:Data.allies;card-width:teams.cw;cols:teams.cols;card-height:teams.ch;}
@@ -687,7 +711,7 @@ component DeskLayer inherits Rectangle {
        Rectangle{x:Data.setting*102px;y:32px;height:2px;width:96px;background:#6cebd3;animate x{duration:140ms;}}
        Zone{x:0;y:53px;height:270px;width:parent.width;
         VerticalLayout{padding:17px;spacing:8px;alignment:start;
-         H{height:26px;text:["常用设置","战绩列表","玩家卡片","本地数据","League Akari    ·    Native 0.3.1"][Data.setting];}
+         H{height:26px;text:["常用设置","战绩列表","玩家卡片","本地数据","League Akari    ·    Native 0.3.7"][Data.setting];}
          if Data.setting==0:Setting{title:"开局自动接受对局";key:"auto";on:Data.accept;}
          if Data.setting==0:Setting{title:"选人时显示推荐与公共备战席";key:"popup";on:Data.popup;}
          if Data.setting==0:Setting{title:"启用全局快捷键";key:"hotkeys";on:Data.shortcuts;}
@@ -695,13 +719,16 @@ component DeskLayer inherits Rectangle {
          if Data.setting==1:HorizontalLayout{height:41px;spacing:7px;Label{text:"默认每页战绩";horizontal-stretch:1;} for n in [10,20,50]:Cell{width:72px;label:n+" 项";selected:Data.home-size==n;line:true;clicked=>{Data.act("desk-page",n,"");}}}
          if Data.setting==1:Setting{title:"在组队房间查询可见玩家";key:"lobby";on:Data.lobby;}
          if Data.setting==1:Setting{title:"选人时切换到实时对局";key:"route";on:Data.route;}
-         if Data.setting==1:Small{height:28px;text:"每位玩家保留最近 50 场。加载阶段复用已查询的队友，只补充新成员。";}
-         if Data.setting==2:Setting{title:"显示常用英雄";key:"usage";extra:true;on:Data.show-usage;}
-         if Data.setting==2:Setting{title:"显示战绩边框";key:"borders";extra:true;on:Data.show-border;}
-         if Data.setting==2:Setting{title:"展示非打野玩家的打野样本";key:"jungle";extra:true;on:Data.all-jungle;}
+         if Data.setting==1:Small{height:28px;text:"战绩列表保留 50 场。加载时复用队友数据，打野分析最多查 200 场。";}
+         if Data.setting==2:Setting{height:30px;title:"显示常用英雄";key:"usage";extra:true;on:Data.show-usage;}
+         if Data.setting==2:Setting{height:30px;title:"显示战绩边框";key:"borders";extra:true;on:Data.show-border;}
+         if Data.setting==2:Setting{height:30px;title:"展示非打野玩家的打野样本";key:"jungle";extra:true;on:Data.all-jungle;}
+         if Data.setting==2:Setting{height:30px;title:"打野分析结合本局记分板与公开事件（实验）";key:"live-context";extra:true;on:Data.live-context;}
+         if Data.setting==2:Small{height:18px;color:#ecbc81;text:"对局内预测存在游戏规则风险，请先确认允许使用。仅在本机处理，不跟踪位置。";}
          if Data.setting==2:HorizontalLayout{alignment:start;spacing:12px;height:34px;Btn{title:"玩家排序";clicked=>{Data.open(4);}}Btn{title:"卡片标签";clicked=>{Data.pane=0;Data.show-tags=true;}}}
          if Data.setting==3:HorizontalLayout{height:40px;Label{text:"最近访问     "+Data.visits+" 人";horizontal-stretch:1;}Btn{title:"清空最近访问和置顶";clicked=>{Data.act("desk-clear",0,"");}}}
          if Data.setting==3:Label{height:32px;text:"当前账号标记    "+Data.note-count+" 人     ·     在玩家卡片上可编辑或删除标记";}
+         if Data.setting==3:HorizontalLayout{height:40px;Label{text:"打野分析缓存    最多 512 条，清空后本次停写";horizontal-stretch:1;}Btn{title:"清空打野缓存";clicked=>{Data.act("desk-clear-jungle",0,"");}}}
          if Data.setting==3:Small{height:68px;text:"搜索记录和好友仅在内存中使用。玩家标记另存于程序目录。\n点击「保存偏好」才会把选项和候抢顺序保存到 akari-native.prefs.json。\n离开网吧前请检查本地标记和配置文件。";}
          if Data.setting==4:Label{height:52px;text:"基于 League Akari 1.5.1    ·    Rust + Slint    ·    Windows x64\n许可与第三方组件见 THIRD-PARTY.txt。";}
          if Data.setting==4:AboutSlint{width:210px;height:126px;}
@@ -853,9 +880,9 @@ component SidePanel inherits Rectangle {
    }
    Zone{height:Data.tips.length>0?80px:46px;
      H{x:15px;y:9px;height:27px;font-size:14px;text:"打野分析";}
-     if Data.tips.length>0:Small{x:88px;y:10px;height:25px;width:120px;text:Data.j-summary;color:#f0c38b;font-size:11px;}
+     if Data.tips.length>0:Small{x:88px;y:10px;height:25px;width:120px;text:Data.following?"自动跟随 "+Data.clock-time:Data.j-summary;color:#f0c38b;font-size:11px;}
      Cell{x:207px;y:9px;width:78px;height:27px;label:Data.view-mode==0?"查看详情 ›":"‹ 返回战绩";line:true;selected:Data.view-mode==1;clicked=>{Data.act("q-panel",1 - Data.view-mode,"");}}
-     if Data.tips.length>0:Small{x:16px;y:40px;height:24px;text:Data.j-call;font-size:13px;color:#75e5d2;}
+     if Data.tips.length>0:Small{x:16px;y:40px;height:24px;text:Data.following?Data.active-band.title:Data.j-call;font-size:13px;color:#75e5d2;}
    }
    if Data.metrics.length>0:Zone{height:327px;
     H{x:16px;y:9px;height:24px;font-size:16px;text:"总览";}
@@ -1192,24 +1219,24 @@ component ReviewPane inherits Rectangle{
 }
 
 component Scouting inherits Rectangle{
- height:Data.tips.length>0?596px+Data.tips.length*80px:277px;
+ height:Data.tips.length>0?738px+Data.tips.length*80px:277px;
  Zone{y:0px;height:89px;
   H{x:17px;y:10px;height:27px;text:"打野深度分析";font-size:16px;}
-  Small{x:135px;y:12px;height:24px;text:Data.j-status;}
+  Small{x:135px;y:12px;width:max(1px,parent.width - 354px);height:24px;text:Data.j-status;overflow:elide;}
   Cell{x:parent.width - 212px;y:11px;width:99px;label:Data.deep-label;enabled:Data.can-deep;clicked=>{Data.act("details",0,"");}}
   Cell{x:parent.width - 105px;y:11px;width:88px;label:"‹ 返回战绩";clicked=>{Data.act("q-panel",0,"");}}
   Cell{x:16px;y:48px;width:139px;label:Data.j-hero+"   ▼";clicked=>{Data.menu(5);}}
   for side[i] in ["全部阵营","蓝方","红方"]:Cell{x:169px+73px*i;y:48px;width:70px;label:side;selected:i==Data.map-side;line:true;clicked=>{Data.act("q-side",i,"");}}
-  Small{x:399px;y:49px;width:332px;height:24px;horizontal-alignment:right;text:"仅根据历史对局估算，不代表实时位置";}
+  Small{x:399px;y:49px;width:parent.width - 416px;height:24px;horizontal-alignment:right;color:Data.following?#76e5d1:#acacb2;text:Data.following?"自动跟随  "+Data.clock-time+"    ·    "+(Data.adjusted?"本局 + 历史":Data.live-context?"记分板未同步，沿用历史":"仅按历史估算"):Data.j-follows?(Data.clock-slot==12?"前 14 分钟已结束  ·  历史回顾":"游戏时钟未同步  ·  历史预览"):"历史预览  ·  不代表实时位置";}
  }
  if Data.tips.length==0:Zone{y:97px;height:162px;Small{text:Data.j-news;horizontal-alignment:center;}}
  if Data.tips.length>0:Rectangle{x:0px;y:97px;height:parent.height - 97px;
   Zone{x:0px;y:0px;height:96px;
    Rectangle{x:0px;width:3px;background:#68e2cc;border-radius:2px;}
-   Small{x:18px;y:12px;height:23px;color:#75e2cf;text:"线上首次参杀";}
-   H{x:115px;y:10px;height:26px;font-size:16px;text:Data.tips[0].sub;}
-   Label{x:18px;y:38px;height:24px;width:parent.width - 34px;text:Data.tips[0].mid;}
-   Small{x:18px;y:64px;height:22px;text:"仅统计 1:30–14:00 在线上参与的击杀。区间取中间 50% 的场次，建议眼位提前 30 秒。";font-size:11px;}
+   Small{x:18px;y:12px;height:23px;color:#75e2cf;text:Data.following?"分时参考":"历史节奏推算";}
+   H{x:115px;y:10px;height:26px;font-size:16px;text:Data.following?Data.active-band.mark+"     "+Data.active-band.hot:Data.tips[0].sub;}
+   Label{x:18px;y:38px;height:24px;width:parent.width - 34px;text:Data.following?Data.active-band.mid:Data.tips[0].mid;}
+   Small{x:18px;y:64px;height:22px;text:Data.following?Data.active-band.end:"上方为赛前参考。24 野刀无法确认六组全清，首次线上参杀也可能是支援或反蹲。";font-size:11px;}
   }
   Zone{y:104px;height:299px;
     H{x:16px;y:12px;height:26px;text:"活动与参杀分布";font-size:14px;}
@@ -1236,10 +1263,23 @@ component Scouting inherits Rectangle{
        Small{x:0px;width:65px;text:i==0?"蓝方开野":"红方开野";color:i==0?#8ebdfa:#f4a4ad;}
        Label{x:76px;width:parent.width - 80px;font-size:12px;text:opening;}
      }
-     Small{x:0px;y:218px;height:21px;font-size:11px;text:"开野按 1 分钟位置推测。时段筛选只影响地图和分路统计。";}
+     Small{x:0px;y:218px;height:21px;font-size:11px;text:"前 4 分钟推测开野。时段筛选影响地图、分路和各路提示。";}
     }
   }
-  Zone{y:411px;height:91px+(Data.tips.length - 1)*80px;
+  if Data.outlook.length>0:clock-panel:=Zone{y:411px;height:134px;
+   private property<int> preview:0;
+   private property<int> step:Data.following?Data.clock-slot:self.preview;
+   private property<Band> sample:Data.outlook[min(self.step,Data.outlook.length - 1)];
+   private property<string> who:Data.profile-key;
+   changed who => { self.preview=0; }
+   H{x:16px;y:10px;height:26px;text:Data.adjusted?"历史对照":Data.following?"自动跟随":"分时回顾";font-size:14px;}
+   Small{x:94px;y:11px;height:24px;text:Data.following?Data.clock-time+"   ·   提前 15 秒切换   ·   5 分钟起统计新交战":"选择分钟查看历史分布，进入本局打野页面后自动跟随游戏时间。";}
+   for moment[i] in Data.outlook:Cell{x:16px+i*(parent.width - 32px)/12;y:40px;width:(parent.width - 32px)/12 - 4px;height:25px;label:(i+2)+":00";line:true;enabled:!Data.following||clock-panel.step==i;selected:clock-panel.step==i;clicked=>{if(!Data.following){clock-panel.preview=i;}}}
+   Small{x:16px;y:72px;height:24px;text:clock-panel.sample.mark;color:#75e2cf;}
+   Label{x:117px;y:72px;height:24px;text:clock-panel.sample.hot+"    ·    "+clock-panel.sample.mid;font-weight:600;}
+   Small{x:16px;y:100px;height:22px;text:clock-panel.sample.end;}
+  }
+  Zone{y:553px;height:91px+(Data.tips.length - 1)*80px;
    H{x:16px;y:9px;height:27px;text:"节奏提示";font-size:14px;}
    Small{x:110px;y:10px;height:25px;text:Data.j-objects;}
    Small{x:parent.width - 305px;y:10px;height:25px;width:288px;horizontal-alignment:right;text:Data.j-early;}
@@ -1263,7 +1303,7 @@ component Lookup inherits Rectangle {
  private property<string> context:Data.query-key;
  private property<length> offset:body.content-y;
  changed context=>{body.content-y=0px;}
- body:=ScrollView{content-width:self.width;content-height:max(self.height,root.list-y+ (Data.view-mode==1?(Data.tips.length>0?606px+Data.tips.length*80px:288px):120px*Data.matches.length+root.detail-size+16px));
+ body:=ScrollView{content-width:self.width;content-height:max(self.height,root.list-y+ (Data.view-mode==1?(Data.tips.length>0?748px+Data.tips.length*80px:288px):120px*Data.matches.length+root.detail-size+16px));
    changed content-y=>{Data.list-position=self.content-y / 1px;}
    ProfileHeader{x:root.left;y:root.narrow?21px:40px;width:root.pane;narrow:root.narrow;}
    if !root.narrow:SidePanel{x:root.left;y:max(176px,10px - root.offset);width:300px;height:root.height - max(176px+root.offset,10px) - 5px;}
@@ -1446,7 +1486,7 @@ component Tools inherits Rectangle{
   }
  }
  if Data.page==5:VerticalLayout{padding:24px;spacing:15px;
-   H{text:"Akari Native   0.3.1";height:32px;font-size:23px;}
+   H{text:"Akari Native   0.3.7";height:32px;font-size:23px;}
    Text{text:"Rust 业务逻辑  ·  Slint 原生界面  ·  Windows x64\n分析算法源自 League Akari 1.5.1。客户端通信复用 winer/lcu，许可详见随附文件。";color:#acacb2;wrap:word-wrap;font-size:14px;}
    Rectangle{AboutSlint{x:1px;y:6px;width:212px;height:132px;}}
  }
@@ -1486,7 +1526,7 @@ component Home inherits Rectangle{
   Image{height:89px;source:@image-url("akari/Logo.svg");image-fit:contain;}
   Rectangle{height:5px;}
   Label{height:36px;text:"League Akari";font-family:"Segoe UI";font-size:26px;font-weight:500;horizontal-alignment:center;}
-  Small{text:"Native   v0.3.1";height:19px;color:#929298;horizontal-alignment:center;}
+  Small{text:"Native   v0.3.7";height:19px;color:#929298;horizontal-alignment:center;}
   Rectangle{height:18px;}
   if Data.demo||Data.connected:HorizontalLayout{alignment:center;height:58px;
     Rectangle{width:342px;background:me.has-hover?#29292d:#1f1f22;border-radius:6px;animate background{duration:110ms;}

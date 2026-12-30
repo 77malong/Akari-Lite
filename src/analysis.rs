@@ -107,6 +107,9 @@ pub struct Game {
     pub full: bool,
     pub base: f64,
     pub jungler: bool,
+    // Zero for rows in the ordinary 50-match list. Older jungle samples are
+    // sparse, so store their ordinal including intervening non-jungle games.
+    pub history_rank: usize,
     pub analysis: Option<Jungle>,
     pub detailed: bool,
 }
@@ -206,7 +209,15 @@ pub fn game(g: &V, user: &str) -> Option<Game> {
         kp,
         full: n > 1.,
         base,
-        jungler: g["mapId"] == 11 && (p["spell1Id"] == 11 || p["spell2Id"] == 11),
+        jungler: g["mapId"] == 11
+            && g["gameMode"] == "CLASSIC"
+            && matches!(q, 400 | 420 | 430 | 440 | 490)
+            && (p["spell1Id"] == 11 || p["spell2Id"] == 11)
+            && mates
+                .iter()
+                .filter(|a| a["spell1Id"] == 11 || a["spell2Id"] == 11)
+                .count()
+                == 1,
         ..Game::default()
     })
 }
@@ -253,7 +264,7 @@ pub fn summary<'a>(games: impl Iterator<Item = &'a Game>) -> Summary {
     s
 }
 
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Jungle {
     pub n: i64,
     pub zones: [i64; 3],
@@ -271,146 +282,44 @@ pub struct Jungle {
     pub first_lane: Vec<i64>,
     pub takedowns: Vec<(i64, usize, i64, i64)>,
     pub observed: usize,
+    // Coverage through each minute; an absent timestamp must not count as a quiet game.
+    pub coverage: u16,
+    pub measured: [i64; 2],
+    pub contests: i64,
+    pub contact: i64,
+    pub joined: [i64; 4],
+    pub routes: [i64; 4], // top->bot, bot->top, top->top, bot->bot
+    pub invade: [i64; 2], // visited enemy jungle in the top/bottom half before 4:00
+    pub trackable: i64,
+    pub opening: Option<usize>, // 0 upper, 1 lower
+    // Single-game evidence only, like opening. Aggregating it would erase the
+    // relationship between the player's champion and the observation.
+    pub clear: Option<(i64, i64)>, // nominal seconds bracketing 24 jungle CS
+    #[serde(default)]
+    pub clear_late: bool, // all 14 samples present, still below 24
+    pub first_support: Option<bool>, // another player shared the first lane takedown
 }
-fn zone(x: i64, y: i64, lane: bool) -> Option<usize> {
-    if x < 5000 && y > 9000 {
-        return Some(0);
-    }
-    if x > 9000 && y < 5000 {
-        return Some(2);
-    }
-    let diff = (y - x).abs();
-    if lane {
-        return (diff < 4000 && x + y > 6000 && x + y < 24000).then_some(1);
-    }
-    Some(if diff <= 3500 {
-        1
-    } else if y > x {
-        0
-    } else {
-        2
-    })
-}
-fn start(x: i64, y: i64) -> usize {
-    [
-        (3830, 7880),
-        (3800, 6440),
-        (7760, 4010),
-        (6970, 5460),
-        (10990, 7000),
-        (11020, 8440),
-        (7060, 10870),
-        (7850, 9420),
-    ]
-    .iter()
-    .enumerate()
-    .min_by_key(|(_, (a, b))| (x - a).pow(2) + (y - b).pow(2))
-    .unwrap()
-    .0
-}
-pub fn analyze_time(g: &Game, t: &V) -> Option<Jungle> {
-    let frames = arr(&t["frames"]);
-    if !g.valid || !g.jungler || frames.is_empty() {
-        return None;
-    }
-    let mut j = Jungle {
-        n: 1,
-        ..Default::default()
-    };
-    let pid = g.pid.to_string();
-    let player = |i: usize| &t["frames"][i]["participantFrames"][&pid];
-    let mut early = [false; 2];
-    for (i, f) in frames.iter().enumerate() {
-        if i <= 14 && player(i).is_object() {
-            j.observed = i;
-        }
-        if (1..=14).contains(&i) && player(i)["position"].is_object() {
-            let pos = &player(i)["position"];
-            let (x, y) = (num(&pos["x"]), num(&pos["y"]));
-            j.points.push((x, y, i));
-            j.zones[zone(x, y, false).unwrap()] += 1;
-            if i == 1 {
-                let c = start(x, y);
-                let side = usize::from(g.team == 200);
-                let invade = usize::from(c / 4 != side);
-                j.camp[side + 2 * invade][c % 4] += 1
-            }
-        }
-        for e in arr(&f["events"]) {
-            let stamp = num(&e["timestamp"]);
-            let killer = num(&e["killerId"]);
-            let assists = arr(&e["assistingParticipantIds"]);
-            if e["type"] == "CHAMPION_KILL"
-                && stamp <= 840000
-                && (killer == g.pid || assists.iter().any(|id| *id == g.pid))
-            {
-                let x = num(&e["position"]["x"]);
-                let y = num(&e["position"]["y"]);
-                j.zones[zone(x, y, false).unwrap()] += 5;
-                if let Some(lane) = zone(x, y, true) {
-                    j.ganks[lane] += 1;
-                    j.points.push((x, y, 0));
-                    if stamp >= 90000 {
-                        j.takedowns.push((stamp / 1000, lane, x, y));
-                    }
-                    if stamp >= 90000 && j.first_lane.is_empty() {
-                        j.first_lane.push(stamp / 1000)
-                    }
-                }
-                if stamp <= 240000 {
-                    early[usize::from(stamp > 180000)] = true
-                }
-            }
-            if e["type"] == "ELITE_MONSTER_KILL" {
-                let our = e["killerTeamId"]
-                    .as_i64()
-                    .unwrap_or(if (1..=5).contains(&killer) { 100 } else { 200 })
-                    == g.team;
-                let k = match text(&e["monsterType"]) {
-                    "DRAGON" => 0,
-                    "HORDE" => 1,
-                    "RIFTHERALD" => 2,
-                    "BARON_NASHOR" => 3,
-                    _ => continue,
-                };
-                if k == 0 && j.total == 0 {
-                    j.total = 1;
-                    j.first = i64::from(our)
-                }
-                if our {
-                    if k == 0 && killer == g.pid && assists.is_empty() {
-                        j.solo += 1
-                    }
-                    j.obj[k] += 1;
-                    if j.time_n[k] == 0 {
-                        j.times[k] = stamp as f64 / 1000.;
-                        j.time_n[k] = 1
-                    }
-                }
-            }
-        }
-    }
-    if !player(3).is_null() {
-        let a = player(3);
-        let b = player(4);
-        let cs = num(&a["minionsKilled"]) + num(&a["jungleMinionsKilled"]);
-        let at3 = a["damageStats"]["totalDamageDoneToChampions"].as_i64();
-        let at4 = b["damageStats"]["totalDamageDoneToChampions"].as_i64();
-        j.early[0] = i64::from(
-            (12..20).contains(&cs) && a["level"] == 3 && at3.map(|v| v > 0).unwrap_or(early[0]),
-        );
-        j.early[1] = i64::from(!b.is_null() && (early[1] || at4.unwrap_or(0) > at3.unwrap_or(0)));
-    }
-    Some(j)
-}
+pub use crate::jungle::analyze_time;
 impl Jungle {
+    pub fn covers(&self, minute: usize) -> bool {
+        if self.coverage == 0 {
+            return self.observed >= minute;
+        }
+        let mask = (1u16 << minute) - 1;
+        self.coverage & mask == mask
+    }
     pub fn merge(&mut self, o: &Self) {
         self.n += o.n;
         self.total += o.total;
         self.first += o.first;
         self.solo += o.solo;
+        self.contests += o.contests;
+        self.contact += o.contact;
+        self.trackable += o.trackable;
         for i in 0..4 {
             self.obj[i] += o.obj[i];
+            self.joined[i] += o.joined[i];
+            self.routes[i] += o.routes[i];
             self.times[i] += o.times[i];
             self.time_n[i] += o.time_n[i];
             for k in 0..4 {
@@ -421,6 +330,8 @@ impl Jungle {
                 self.ganks[i] += o.ganks[i]
             }
             if i < 2 {
+                self.measured[i] += o.measured[i];
+                self.invade[i] += o.invade[i];
                 self.early[i] += o.early[i]
             }
         }
@@ -439,12 +350,14 @@ impl Jungle {
         if self.n == 0 {
             return "暂无有效打野样本".into();
         }
-        format!(
-            "打野 {} 场 · 3 级早抓 {} · 4 级早抓 {}",
-            self.n,
-            percent(self.early[0] as f64 / self.n as f64),
-            percent(self.early[1] as f64 / self.n as f64)
-        )
+        let show = |i: usize| {
+            if self.measured[i] > 0 {
+                format!("{}/{}", self.early[i], self.measured[i])
+            } else {
+                "—".into()
+            }
+        };
+        format!("参杀  3分前 {} · 3–4分 {}", show(0), show(1))
     }
     pub fn camps(&self, side: usize) -> String {
         let mut txt = vec![];

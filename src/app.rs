@@ -1,11 +1,17 @@
 mod actions;
 mod analysis;
+mod archive;
 mod client;
+mod context;
+mod depth;
 mod dossier;
 mod facts;
+mod game_clock;
 mod gameplay;
 mod guide;
 mod input;
+mod jungle;
+mod jungle_cache;
 mod live;
 mod messaging;
 mod profile;
@@ -92,6 +98,7 @@ fn run(software: bool) -> Result<(), Box<dyn std::error::Error>> {
     let mut last_show = 0;
     let mut last_center = 0;
     let mut last_sec = u64::MAX;
+    let mut displayed_clock = None;
     let mut showing = false;
     let mut first_open = true;
     let mut keys = (false, 0u32);
@@ -134,6 +141,20 @@ fn run(software: bool) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         if main.window().is_visible() {
+            let stamp = game_clock::seconds(&s);
+            let refresh = changed || displayed_clock != stamp;
+            if displayed_clock != stamp {
+                displayed_clock = stamp;
+                let d = main.global::<Data>();
+                let slot = game_clock::slot(stamp);
+                if d.get_clock_slot() != slot {
+                    d.set_clock_slot(slot)
+                }
+                d.set_clock_time(stamp.map(analysis::duration).unwrap_or_default().into());
+            }
+            if refresh {
+                context::refresh(&main.global::<Data>(), &s, stamp);
+            }
             let notice = s
                 .accept
                 .deadline

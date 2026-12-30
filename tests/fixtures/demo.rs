@@ -115,6 +115,15 @@ pub fn populate(s: &mut State) {
                 a.total = 1;
                 a.first = (k % 3 != 1) as i64;
                 a.observed = 14;
+                a.measured = [1, 1];
+                a.trackable = 1;
+                let start = if k % 3 == 0 { 240 } else { 180 };
+                a.clear = Some((start, start + 60));
+                a.opening = Some(usize::from(k % 4 == 0));
+                a.routes[usize::from(k % 4 == 0)] = 1;
+                a.invade = [(k % 6 == 0) as i64, (k % 5 == 1) as i64];
+                a.contests = (k % 4 == 1) as i64;
+                a.joined[0] = (k % 6 != 2) as i64;
                 a.times[0] = 351. + (t % 96) as f64;
                 a.time_n[1] = (k % 4 != 0) as i64;
                 a.times[1] = a.time_n[1] as f64 * (480. + (t % 61) as f64);
@@ -124,6 +133,7 @@ pub fn populate(s: &mut State) {
                     let time = 156 + ((k * 17) % 104);
                     let (x, y) = [(1800, 11000), (7350, 7100), (11500, 1900)][lane];
                     a.first_lane.push(time);
+                    a.first_support = Some(k%5 != 2);
                     a.takedowns.push((time, lane, x + t * 9, y + t * 4));
                     a.points.push((x + t * 9, y + t * 4, 0));
                     a.ganks[lane] = 1;
@@ -140,6 +150,7 @@ pub fn populate(s: &mut State) {
                     ))
                 }
                 Game {
+                    history_rank:0,
                     id: if i == 1 && k == 6 {
                         10006
                     } else if i == 9 && k < 5 {

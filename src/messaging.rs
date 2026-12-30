@@ -97,9 +97,17 @@ impl State {
             if slot == 1 {
                 let j = p.jungle(if only { seat.hero } else { 0 });
                 if j.n > 0 {
+                    let stats = crate::scouting::Scout::context(
+                        p.scouting().filter(|g| !only || g.hero == seat.hero),
+                        0,
+                        seat.hero,
+                        crate::gameplay::team_for(&self.snap, &seat.id),
+                    );
+                    let (lead, span) = stats.short();
                     lines.push(format!(
-                        "{who} {} · 首龙 {}",
-                        j.tendency(),
+                        "{who} 历史{}场 {lead} {span} · {} · 首龙 {}",
+                        stats.n,
+                        stats.route_text(),
                         if j.total > 0 {
                             percent(j.first as f64 / j.total as f64)
                         } else {

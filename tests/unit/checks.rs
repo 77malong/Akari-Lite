@@ -5,6 +5,10 @@ use super::{
 };
 use serde_json::{Value as V, json};
 use std::{fs, path::Path};
+#[path = "../jungle/baseline031.rs"]
+mod baseline;
+#[path = "../jungle/replay.rs"]
+mod replay;
 fn isolated() -> State {
     let (tx, _) = tokio::sync::mpsc::unbounded_channel();
     State::new(Bus(tx), Default::default(), Default::default(), true)
@@ -152,8 +156,15 @@ fn compare_v6_stats() {
             let path = format!("{BASE}/timelines/{file}");
             if Path::new(&path).exists() {
                 let t = read(&path);
+                // V6 compatibility belongs to the frozen 0.3.1 reader. New labels
+                // have their own tests and do not overwrite the old oracle.
+                let p = arr(&g["participants"])
+                    .iter()
+                    .find(|p| p["participantId"] == row.pid)
+                    .unwrap();
+                row.jungler = row.map == 11 && (p["spell1Id"] == 11 || p["spell2Id"] == 11);
                 if row.jungler {
-                    row.analysis = analyze_time(&row, &t);
+                    row.analysis = baseline::analyze_time(&row, &t);
                 }
                 crate::facts::timeline(&mut row, &t);
             }
@@ -558,7 +569,8 @@ fn lane_events_exclude_walkbys_multikills_and_unobserved_frames() {
     let mut j = Jungle {
         n: 1,
         observed: 14,
-        points: vec![(2100, 11500, 3), (11000, 3000, 8), (7000, 7000, 12)],
+        // Use an actual bottom-lane point. (11000,3000) is a river entrance.
+        points: vec![(2100, 11500, 3), (11000, 1700, 8), (7000, 7000, 12)],
         ..Default::default()
     };
     let a = Scout::read([&j].into_iter(), 0);
@@ -587,7 +599,7 @@ fn lane_events_exclude_walkbys_multikills_and_unobserved_frames() {
     }
     let a = Scout::read([&j, &j, &j].into_iter(), 0);
     assert!(a.short().0.contains("下路"));
-    assert!(a.short().1.contains("2:04"));
+    assert!(a.short().1.contains("2:34"));
     let b = Scout::read([&j, &j].into_iter(), 0);
     assert!(b.short().1.contains("暂不估时"));
 }

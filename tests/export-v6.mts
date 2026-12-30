@@ -1,6 +1,6 @@
-// Test oracle only. Run via the existing Lite dev toolchain. No JS ships with Native.
+// Test oracle only. Run with the project-local tsx. No JS ships with Native.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
-import {analyzeGames} from '../../源码/src/shared/data-adapter/analysis/player/index.ts'
+import {analyzeGames} from '../../参考资料/V6/源码/src/shared/data-adapter/analysis/player/index.ts'
 const dir='tests/fixtures/match-history/'
 const read=path=>JSON.parse(readFileSync(dir+path,'utf8'))
 const rows=[]

@@ -285,7 +285,7 @@ impl State {
                 if let Some(p) = self.profiles.get(&self.focus) {
                     let mode = op == "next-mode";
                     let mut options = vec![0];
-                    for g in &p.games {
+                    for g in p.games.iter().chain(p.depth.older.iter().filter(|_| !mode)) {
                         let n = if mode {
                             g.queue
                         } else if g.analysis.is_some() {

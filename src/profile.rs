@@ -21,10 +21,13 @@ pub struct Profile {
     pub level: i64,
     pub private: bool,
     pub games: Vec<Game>,
+    pub platform: String,
+    pub depth: crate::depth::Depth,
     pub summary: Summary,
     pub error: String,
     pub loading: bool,
     pub fetching: bool,
+    pub auto_deep: bool,
     pub failures: usize,
     pub stamp: u64,
     pub fetched: Instant,
@@ -41,23 +44,29 @@ impl Profile {
             level: 0,
             private: false,
             games: vec![],
+            platform: String::new(),
+            depth: Default::default(),
             summary: Summary::default(),
             error: String::new(),
             loading: true,
             fetching: false,
+            auto_deep: false,
             failures: 0,
             stamp,
             fetched: Instant::now(),
         }
     }
+    pub fn scouting(&self) -> impl Iterator<Item = &Game> {
+        self.games.iter().chain(&self.depth.older)
+    }
     pub fn jungle(&self, hero: i64) -> Jungle {
-        Jungle::aggregate(self.games.iter().filter(|g| hero == 0 || g.hero == hero))
+        Jungle::aggregate(self.scouting().filter(|g| hero == 0 || g.hero == hero))
     }
     pub fn details(&self) -> usize {
-        self.games.iter().filter(|g| g.detailed).count()
+        self.scouting().filter(|g| g.detailed).count()
     }
     pub fn eligible(&self) -> usize {
-        self.games.iter().filter(|g| g.valid && g.jungler).count()
+        self.scouting().filter(|g| g.valid && g.jungler).count()
     }
     pub fn fresh(&self) -> bool {
         self.loading || self.fetching || self.fetched.elapsed().as_secs() < 180
@@ -69,7 +78,7 @@ pub fn history(v: &V, id: &str) -> Result<Vec<Game>, String> {
         .or_else(|| v["games"].as_array())
         .ok_or("客户端没有提供战绩列表")?;
     let mut seen = HashSet::new();
-    Ok(games
+    let mut rows: Vec<_> = games
         .iter()
         .filter_map(|g| {
             let mut row = game(g, id)?;
@@ -79,8 +88,10 @@ pub fn history(v: &V, id: &str) -> Result<Vec<Game>, String> {
             Some(row)
         })
         .filter(|g| g.id > 0 && seen.insert(g.id))
-        .take(50)
-        .collect())
+        .collect();
+    rows.sort_by_key(|g| std::cmp::Reverse(g.created));
+    rows.truncate(50);
+    Ok(rows)
 }
 pub fn rank(v: &V) -> String {
     queue_rank(v, "RANKED_SOLO_5x5")
