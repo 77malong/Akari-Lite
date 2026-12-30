@@ -57,7 +57,8 @@ jobs:
           if ($archives.Count -ne 1) { throw 'Expected one portable 7z' }
           $file = $archives[0]
           $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($file.Name)" | Set-Content -Encoding ascii release/portable.sha256
+          # The verifier runs on Linux. Always emit a single LF-terminated line.
+          "$hash  $($file.Name)`n" | Set-Content -Encoding ascii -NoNewline release/portable.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.task == 'package'
         with:
@@ -97,7 +98,11 @@ jobs:
           [[ ${#files[@]} == 1 && ${files[0]} =~ ^Akari-Native-[0-9]+\.[0-9]+\.[0-9]+-Win-x64\.7z$ ]]
           file=${files[0]}
           hash=$(sha256sum "$file" | cut -d ' ' -f1)
-          grep -Fxq "$hash  $file" portable.sha256
+          expected=$(tr -d '\r' < portable.sha256)
+          if [[ "$expected" != "$hash  $file" ]]; then
+            echo "::error::Archive name or SHA-256 differs from the Windows build"
+            exit 1
+          fi
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
             echo "A newer push is on main. Keeping this run as a build artifact."
@@ -125,7 +130,7 @@ jobs:
           printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$key"
           printf 'akari-origin %s\n' "$HOST_KEY" > "$hosts"
           unset SSH_KEY
-          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ConnectionAttempts=3 \
             -o StrictHostKeyChecking=yes -o HostKeyAlias=akari-origin -o UserKnownHostsFile="$hosts" \
             "akari-ci@$SSH_HOST" "publish $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT $GITHUB_SHA $FILE $HASH" < "$FILE"
           curl -fsS --retry 3 --max-time 90 -D "$RUNNER_TEMP/headers" -o "$RUNNER_TEMP/download" "$PUBLIC_URL"
